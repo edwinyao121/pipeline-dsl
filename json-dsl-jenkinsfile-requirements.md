@@ -28,7 +28,7 @@ JSON DSL → 校验 → Jenkinsfile
 3. 第一阶段只覆盖常用流水线能力。
 4. 使用白名单 step，禁止任意 Groovy 脚本注入。
 5. 提供预览接口和校验接口。
-6. 保存时建议同时保存 JSON DSL 和生成后的 Jenkinsfile。
+6. P2 保存时建议同时保存 JSON DSL 和生成后的 Jenkinsfile。
 
 ---
 
@@ -125,11 +125,10 @@ function generateJenkinsfile(jsonDsl):
 
 ### 6.1 agent
 
-支持（均为 P0）：
+P0 支持：
 
 ```text
 any
-none
 label
 ```
 
@@ -139,14 +138,6 @@ label
 {
   "agent": {
     "type": "any"
-  }
-}
-```
-
-```json
-{
-  "agent": {
-    "type": "none"
   }
 }
 ```
@@ -167,14 +158,15 @@ agent any
 ```
 
 ```groovy
-agent none
-```
-
-```groovy
 agent {
   label 'linux && docker'
 }
 ```
+
+说明：
+
+- `agent none` 需要 stage-level agent 配合，否则容易生成不可执行 Jenkinsfile。
+- `agent none` 和 stage-level agent 不进入 P0，延后到 P2 或独立增强阶段。
 
 ---
 
@@ -741,6 +733,7 @@ JSON：
 {
   "type": "k8sDeploy",
   "kubeConfigId": "test-kubeconfig",
+  "deployTarget": "test",
   "namespace": "default",
   "manifestPath": "deploy/test.yaml"
 }
@@ -954,7 +947,8 @@ stage.name 不能重复
 parameter.name 不能重复
 environment.key 不能重复
 dockerPush 前应该存在 dockerBuild
-生产环境部署前必须有 manualApproval
+k8sDeploy 显式 deployTarget/environmentType 为 prod 时必须有 manualApproval
+stage 名称、namespace、分支等关键词命中生产特征时只产生 warning，不直接阻断
 k8sDeploy 必须指定 kubeConfigId
 mavenBuild 必须指定 goals
 checkoutCode 必须指定 repoUrl
@@ -1070,7 +1064,7 @@ POST /api/pipeline-dsl/validate
 
 ---
 
-### 14.3 保存 DSL
+### 14.3 保存 DSL（P2）
 
 ```text
 POST /api/pipeline-dsl/save
@@ -1092,7 +1086,7 @@ updated_time
 
 ---
 
-### 14.4 执行流水线
+### 14.4 执行流水线（P2）
 
 ```text
 POST /api/pipeline-dsl/run
@@ -1301,7 +1295,7 @@ PipelineModel
 Jenkinsfile Renderer
 preview 接口
 validate 接口
-agent any / none / label
+agent any / label
 parameters string / choice / boolean
 environment 普通变量
 post success / failure / always
@@ -1330,12 +1324,14 @@ k8sDeploy
 
 ```text
 parallel
+agent none / stage-level agent
 DSL 版本迁移
-Jenkins 官方语法校验集成
+Jenkins 官方语法校验集成（preview/save/run 策略区分）
 权限校验
-模板管理
 流水线保存和执行
 ```
+
+模板管理不作为 P2 必交付，后续作为 P3 或独立迭代规划。
 
 ---
 

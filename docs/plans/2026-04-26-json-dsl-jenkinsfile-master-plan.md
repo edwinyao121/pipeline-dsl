@@ -12,11 +12,11 @@
 
 - 定义 DSL 1.0 的字段契约、版本边界和错误格式。
 - 支持 Declarative Pipeline，不支持 Scripted Pipeline。
-- P0 支持常用 pipeline 结构：agent（any/none/label）、parameters（string/choice/boolean）、environment（普通变量）、stages、post（success/failure/always）。
+- P0 支持常用 pipeline 结构：agent（any/label）、parameters（string/choice/boolean）、environment（普通变量）、stages、post（success/failure/always）。
 - P0 支持白名单 step：echo、shell、bat、checkoutCode、mavenBuild。
 - P1 扩展 when（branch/environment）、credential environment 和更多工程化 step。
 - 提供 DSL 校验接口和 Jenkinsfile 预览接口。
-- 在后续阶段支持保存、执行、权限校验、parallel、版本迁移和 Jenkins 官方语法校验。
+- 在后续阶段支持保存、执行、权限校验、parallel、stage-level agent、版本迁移和 Jenkins 官方语法校验。
 
 ### 范围外
 
@@ -44,7 +44,7 @@
 - Parser/Model 层只负责 DSL 输入到内部模型的转换，不做 Jenkinsfile 输出。
 - Validator 层只负责发现 error 和 warning，不生成 Jenkinsfile。
 - Renderer 层只负责把已校验模型转换成 Jenkinsfile，不再补做业务校验。
-- Step 扩展必须同时补齐契约、字段校验、渲染映射和测试，不允许只加渲染能力。
+- Step 扩展必须同时补齐契约、字段校验、validator 注册、renderer 注册、渲染映射和测试，不允许只加渲染能力。
 
 ### 4.2 数据流规则
 
@@ -78,7 +78,7 @@
 
 ### Phase 0: DSL 契约冻结
 
-明确 DSL 1.0 支持哪些字段、枚举、必填项、错误路径和样例。P0 完整能力集包括：agent（any/none/label）、parameters（string/choice/boolean）、environment（普通变量）、stages（普通 stage）、post（success/failure/always）、P0 step（echo/shell/bat/checkoutCode/mavenBuild）。该阶段产出后，后端、前端和测试都应基于同一份契约工作。
+明确 DSL 1.0 支持哪些字段、枚举、必填项、错误路径和样例。P0 完整能力集包括：agent（any/label）、parameters（string/choice/boolean）、environment（普通变量）、stages（普通 stage）、post（success/failure/always）、P0 step（echo/shell/bat/checkoutCode/mavenBuild）。`agent none` 需要 stage-level agent 支撑，延后到 P2 或独立增强阶段。该阶段产出后，后端、前端和测试都应基于同一份契约工作。
 
 ### Phase 1: 核心模型与校验
 
@@ -98,7 +98,7 @@
 
 ### Phase 5: 集成能力 P2
 
-支持 parallel、保存、执行、权限校验、版本迁移、模板管理和 Jenkins 官方语法校验。
+支持 parallel、保存、执行、权限校验、stage-level agent、版本迁移和 Jenkins 官方语法校验。模板管理不作为 P2 必交付，后续作为 P3 或独立迭代规划。
 
 ## 6. 阶段交付物与 Review 重点
 
@@ -109,7 +109,7 @@
 | Phase 2 | P0 Jenkinsfile 生成能力、渲染快照、字符串处理规则 | 生成结果是否符合 Declarative Pipeline；字符串转义和变量引用是否安全稳定 |
 | Phase 3 | validate/preview API、接口文档、接口级测试 | API 响应是否稳定；preview 是否严格先校验后生成；错误格式是否前端友好 |
 | Phase 4 | P1 扩展 step、when、credential environment、完整构建发布样例 | 新 step 的契约和校验是否完整；部署类能力的安全边界是否清楚 |
-| Phase 5 | parallel、保存、执行、权限、版本迁移、模板和 Jenkins 语法校验 | 执行前是否强制重新校验；权限覆盖是否完整；旧版本 DSL 是否可兼容 |
+| Phase 5 | parallel、保存、执行、权限、stage-level agent、版本迁移和 Jenkins 语法校验 | 执行前是否强制重新校验；权限覆盖是否完整；旧版本 DSL 是否可兼容 |
 
 ## 7. 总体完成标准
 
@@ -132,6 +132,6 @@
 ## 9. 默认假设
 
 - 当前计划基于后端实现，不包含前端拖拽 UI。
-- 技术栈尚未在当前目录中体现，因此计划保持技术栈中立。
+- 技术栈尚未在当前目录中体现，因此计划保持技术栈中立；技术栈需在 Phase 0 冻结。
 - P0 以“可校验、可预览”为交付目标；保存和执行不阻塞 P0 完成。
 - 权限校验需要依赖现有用户、凭据、agent label 和 Jenkins 集成能力，默认进入 P2。

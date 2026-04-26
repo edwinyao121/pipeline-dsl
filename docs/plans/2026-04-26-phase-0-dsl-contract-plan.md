@@ -7,8 +7,8 @@
 ## 2. 需要完成
 
 - 明确 DSL 顶层结构：version、pipeline、pipeline.name、pipeline.agent、pipeline.parameters、pipeline.environment、pipeline.stages、pipeline.post。
-- 明确 P0 支持范围：agent any/none/label，parameters string/choice/boolean，普通 environment，普通 stage，post success/failure/always，steps echo/shell/bat/checkoutCode/mavenBuild。
-- 明确 P0 暂不支持范围：credential environment、when、parallel、保存、执行、权限校验、版本迁移。
+- 明确 P0 支持范围：agent any/label，parameters string/choice/boolean，普通 environment，普通 stage，post success/failure/always，steps echo/shell/bat/checkoutCode/mavenBuild。
+- 明确 P0 暂不支持范围：agent none、stage-level agent、credential environment、when、parallel、保存、执行、权限校验、版本迁移。
 - 明确字段命名、必填项、可选项、默认值策略、枚举值和数组最小长度。
 - 明确错误返回格式：字段路径、错误码、错误消息、严重级别。
 - 明确 warning 与 error 的判定边界。
@@ -55,7 +55,7 @@
 
 ## 5. 重点 Review
 
-- P0 范围是否足够小，是否把 credential、when、parallel、保存和执行留到后续阶段。
+- P0 范围是否足够小，是否把 agent none、stage-level agent、credential、when、parallel、保存和执行留到后续阶段。
 - 字段命名是否稳定，是否会在前端接入后频繁破坏兼容性。
 - 必填项、默认值和枚举值是否清楚，是否存在实现方需要自行猜测的地方。
 - 错误路径格式是否能直接定位到前端表单字段。

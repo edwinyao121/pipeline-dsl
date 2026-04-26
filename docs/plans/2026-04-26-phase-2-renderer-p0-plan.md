@@ -8,7 +8,7 @@
 
 - 建立统一渲染上下文，集中处理缩进、换行、输出顺序和字符串转义。
 - 渲染 pipeline 主结构，包含 agent、parameters、environment、stages、post。
-- 支持 agent any、none 和 label。
+- 支持 agent any 和 label。
 - 支持 parameters string、choice、boolean。
 - 支持普通 environment 变量。
 - 支持普通 stage 和 steps。
