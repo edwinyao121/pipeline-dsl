@@ -121,11 +121,11 @@ function generateJenkinsfile(jsonDsl):
 
 ---
 
-## 6. 第一阶段支持范围
+## 6. DSL 1.0 支持范围
 
 ### 6.1 agent
 
-支持：
+支持（均为 P0）：
 
 ```text
 any
@@ -146,6 +146,14 @@ label
 ```json
 {
   "agent": {
+    "type": "none"
+  }
+}
+```
+
+```json
+{
+  "agent": {
     "type": "label",
     "label": "linux && docker"
   }
@@ -158,7 +166,9 @@ label
 agent any
 ```
 
-或：
+```groovy
+agent none
+```
 
 ```groovy
 agent {
@@ -294,7 +304,7 @@ stage('应用构建') {
 
 ---
 
-### 6.5 parallel
+### 6.5 parallel（P2 实现）
 
 支持简单并行 stage。
 
@@ -360,7 +370,7 @@ stage('并行测试') {
 
 ---
 
-### 6.6 when
+### 6.6 when（P1 实现）
 
 第一阶段支持：
 
@@ -459,7 +469,7 @@ post {
 
 ## 7. Step 白名单
 
-第一阶段支持以下 step：
+### P0 Step
 
 ```text
 echo
@@ -467,6 +477,11 @@ shell
 bat
 checkoutCode
 mavenBuild
+```
+
+### P1 Step
+
+```text
 npmBuild
 dockerBuild
 dockerPush
@@ -1286,6 +1301,10 @@ PipelineModel
 Jenkinsfile Renderer
 preview 接口
 validate 接口
+agent any / none / label
+parameters string / choice / boolean
+environment 普通变量
+post success / failure / always
 echo / shell / bat / checkoutCode / mavenBuild
 ```
 
@@ -1294,10 +1313,9 @@ echo / shell / bat / checkoutCode / mavenBuild
 继续完成：
 
 ```text
-environment
-parameters
-post
-when
+when branch / environment
+credential environment
+npmBuild
 dockerBuild
 dockerPush
 archiveArtifacts

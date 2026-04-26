@@ -8,10 +8,10 @@
 
 - 支持 credential environment。
 - 支持 when branch 和 when environment。
-- 扩展 step：dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy。
+- 扩展 step：npmBuild、dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy。
 - 为每个新增 step 明确字段契约、校验规则、渲染输出和安全边界。
 - 增加与制品推送、部署相关的业务 warning，例如 dockerPush 前未出现 dockerBuild。
-- 明确生产部署前人工审批规则的触发条件和严重级别。
+- 明确「生产部署」判定条件：当 stage 包含 k8sDeploy 且满足以下任一条件时视为生产部署——(1) stage 名称包含「prod」「production」「生产」关键词；(2) k8sDeploy 的 namespace 包含「prod」关键词；(3) stage 的 when 条件匹配生产分支（如 main/master/release）。生产部署前必须存在 manualApproval step，否则产生 error。
 - 更新 DSL 样例，提供完整 Java 构建发布流水线。
 - 更新接口文档和错误码说明。
 
@@ -30,7 +30,7 @@
 
 - credential environment 校验与渲染能力。
 - when branch/environment 校验与渲染能力。
-- P1 step 校验与渲染能力：dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy。
+- P1 step 校验与渲染能力：npmBuild、dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy。
 - P1 业务 warning 规则。
 - 完整 Java 构建发布 DSL 样例文件。
 - P1 能力在 preview 链路中的集成。
@@ -44,7 +44,20 @@
 - P1 Jenkinsfile 快照测试。
 - P1 API 集成测试报告。
 
-## 4. 重点 Review
+## 4. 阶段依赖
+
+### 输入依赖
+
+- Phase 1 产出的 StepValidatorRegistry：新增 step 的校验器在此注册。
+- Phase 2 产出的 StepRendererRegistry：新增 step 的渲染器在此注册。
+- Phase 3 产出的 API 框架：P1 扩展能力通过已有 validate/preview 接口自动暴露。
+
+### 后续阶段影响
+
+- Phase 5 的 parallel 能力需要兼容本阶段新增的 step 和 when。
+- Phase 5 的执行链路需要覆盖本阶段新增的 credential environment 和部署类 step 的权限校验。
+
+## 5. 重点 Review
 
 - credential environment 是否只表达 Jenkins 凭据引用，不泄漏凭据值。
 - when 规则是否仅覆盖 branch/environment，没有引入复杂表达式。
@@ -53,7 +66,7 @@
 - 生产部署前人工审批规则的适用条件是否符合业务预期。
 - P1 扩展是否破坏 P0 既有 DSL、错误格式和生成结果。
 
-## 5. 完成标准
+## 6. 完成标准与退出条件
 
 - P1 新增能力不破坏 P0 所有样例和测试。
 - credential environment 可以按 Jenkins Declarative Pipeline 规则渲染。
@@ -62,19 +75,16 @@
 - 新增 step 的缺失必填字段、非法字段和高风险输入都能被校验识别。
 - 完整 Java 构建发布样例可以通过 validate 并通过 preview 生成 Jenkinsfile。
 - P1 业务 warning 不会错误阻断普通预览，除非规则被定义为 error。
+- P1 所有新增能力有契约、有校验、有渲染、有测试。
+- P0 回归测试全部通过。
+- 完整构建发布样例达到可演示状态。
 
-## 6. 测试方式
+## 7. 测试方式
 
 - 回归测试：完整运行 P0 校验、渲染和 API 测试。
 - credential 测试：覆盖普通变量与凭据变量混合场景。
 - when 测试：覆盖 branch、environment、缺失字段和非法 type。
-- step 测试：逐个覆盖 dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy 的合法与非法输入。
+- step 测试：逐个覆盖 npmBuild、dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy 的合法与非法输入。
 - 业务规则测试：覆盖 dockerPush 前无 dockerBuild、生产部署前无 manualApproval、k8sDeploy 缺 kubeConfigId。
 - 快照测试：固定完整 Java 构建发布样例输出。
 - API 集成测试：通过 preview 接口验证 P1 样例端到端输出。
-
-## 7. 阶段退出条件
-
-- P1 所有新增能力有契约、有校验、有渲染、有测试。
-- P0 回归测试全部通过。
-- 完整构建发布样例达到可演示状态。

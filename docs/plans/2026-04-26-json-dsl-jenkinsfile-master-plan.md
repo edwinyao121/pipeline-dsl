@@ -12,8 +12,9 @@
 
 - 定义 DSL 1.0 的字段契约、版本边界和错误格式。
 - 支持 Declarative Pipeline，不支持 Scripted Pipeline。
-- 支持常用 pipeline 结构：agent、parameters、environment、stages、post。
-- 支持白名单 step，并为新增 step 预留扩展机制。
+- P0 支持常用 pipeline 结构：agent（any/none/label）、parameters（string/choice/boolean）、environment（普通变量）、stages、post（success/failure/always）。
+- P0 支持白名单 step：echo、shell、bat、checkoutCode、mavenBuild。
+- P1 扩展 when（branch/environment）、credential environment 和更多工程化 step。
 - 提供 DSL 校验接口和 Jenkinsfile 预览接口。
 - 在后续阶段支持保存、执行、权限校验、parallel、版本迁移和 Jenkins 官方语法校验。
 
@@ -77,7 +78,7 @@
 
 ### Phase 0: DSL 契约冻结
 
-明确 DSL 1.0 支持哪些字段、枚举、必填项、错误路径和样例。该阶段产出后，后端、前端和测试都应基于同一份契约工作。
+明确 DSL 1.0 支持哪些字段、枚举、必填项、错误路径和样例。P0 完整能力集包括：agent（any/none/label）、parameters（string/choice/boolean）、environment（普通变量）、stages（普通 stage）、post（success/failure/always）、P0 step（echo/shell/bat/checkoutCode/mavenBuild）。该阶段产出后，后端、前端和测试都应基于同一份契约工作。
 
 ### Phase 1: 核心模型与校验
 
@@ -93,7 +94,7 @@
 
 ### Phase 4: 扩展能力 P1
 
-扩展 credential environment、when、post 细节和更多工程化 step，支持更完整的 Java 构建发布场景。
+扩展 credential environment、when 和更多工程化 step（npmBuild、dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy），支持更完整的 Java 构建发布场景。
 
 ### Phase 5: 集成能力 P2
 
