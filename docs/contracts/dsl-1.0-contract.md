@@ -184,6 +184,10 @@ warning 表示 DSL 结构合法且可继续 preview，但存在最佳实践风�
 | `src/main/resources/dsl/samples/java-maven-pipeline.json` | Java Maven 构建流水线 |
 | `src/main/resources/dsl/samples/invalid-dsl-samples.json` | 非法 DSL 样例集，包含 expected issues |
 
+## Phase 1 校验实现
+
+Phase 1 的解析、模型转换、执行顺序、错误分级和校验规则见 `docs/contracts/phase-1-validation-rules.md`。
+
 ## 冻结规则
 
 Phase 1 及后续阶段不得在未更新本文档、schema、样例和契约测试的情况下扩大 P0 范围。新增 step 必须同时补齐字段契约、校验规则、渲染映射和测试。

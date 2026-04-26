@@ -28,6 +28,30 @@ public final class DslContract {
     );
 
     public static final Set<String> SEVERITIES = orderedSet("error", "warning");
+    public static final Set<String> JENKINS_RESERVED_ENVIRONMENT_KEYS = orderedSet(
+            "BUILD_NUMBER",
+            "BUILD_ID",
+            "BUILD_DISPLAY_NAME",
+            "JOB_NAME",
+            "JOB_BASE_NAME",
+            "BUILD_TAG",
+            "EXECUTOR_NUMBER",
+            "NODE_NAME",
+            "NODE_LABELS",
+            "WORKSPACE",
+            "JENKINS_HOME",
+            "JENKINS_URL",
+            "BUILD_URL",
+            "JOB_URL"
+    );
+    public static final Set<String> DANGEROUS_COMMAND_FRAGMENTS = orderedSet(
+            "rm -rf /",
+            "shutdown",
+            "reboot",
+            "mkfs",
+            "dd if=",
+            ":(){:|:&};:"
+    );
 
     public static final Map<String, String> ERROR_CODES = errorCodes();
     public static final Map<String, Set<String>> P0_STEP_REQUIRED_FIELDS = stepRequiredFields();
