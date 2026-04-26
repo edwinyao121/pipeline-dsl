@@ -1,0 +1,80 @@
+# Phase 4 P1 扩展能力方案
+
+## 1. 阶段目标
+
+在 P0 稳定闭环基础上扩展常用工程化能力，使 DSL 能覆盖更完整的构建、制品、测试报告、人工审批和 Kubernetes 部署场景。
+
+## 2. 需要完成
+
+- 支持 credential environment。
+- 支持 when branch 和 when environment。
+- 扩展 step：dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy。
+- 为每个新增 step 明确字段契约、校验规则、渲染输出和安全边界。
+- 增加与制品推送、部署相关的业务 warning，例如 dockerPush 前未出现 dockerBuild。
+- 明确生产部署前人工审批规则的触发条件和严重级别。
+- 更新 DSL 样例，提供完整 Java 构建发布流水线。
+- 更新接口文档和错误码说明。
+
+## 3. 交付产物
+
+### 文档交付物
+
+- P1 DSL 契约补充说明。
+- credential environment 支持说明和样例。
+- when branch/environment 支持说明和样例。
+- P1 新增 step 字段规则和样例。
+- P1 业务 warning 规则说明。
+- 完整 Java 构建发布 DSL 样例说明。
+
+### 代码实现交付物
+
+- credential environment 校验与渲染能力。
+- when branch/environment 校验与渲染能力。
+- P1 step 校验与渲染能力：dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy。
+- P1 业务 warning 规则。
+- 完整 Java 构建发布 DSL 样例文件。
+- P1 能力在 preview 链路中的集成。
+
+### 测试交付物
+
+- P0 全量回归测试报告。
+- credential environment 测试。
+- when 测试。
+- P1 step 合法与非法输入测试。
+- P1 Jenkinsfile 快照测试。
+- P1 API 集成测试报告。
+
+## 4. 重点 Review
+
+- credential environment 是否只表达 Jenkins 凭据引用，不泄漏凭据值。
+- when 规则是否仅覆盖 branch/environment，没有引入复杂表达式。
+- 新增 step 的字段契约是否完整，是否有未定义但实现依赖的字段。
+- docker、k8s、manualApproval 等部署相关能力的安全边界是否清楚。
+- 生产部署前人工审批规则的适用条件是否符合业务预期。
+- P1 扩展是否破坏 P0 既有 DSL、错误格式和生成结果。
+
+## 5. 完成标准
+
+- P1 新增能力不破坏 P0 所有样例和测试。
+- credential environment 可以按 Jenkins Declarative Pipeline 规则渲染。
+- when 可以作用于普通 stage。
+- 新增 step 的合法输入都能生成预期 Jenkinsfile。
+- 新增 step 的缺失必填字段、非法字段和高风险输入都能被校验识别。
+- 完整 Java 构建发布样例可以通过 validate 并通过 preview 生成 Jenkinsfile。
+- P1 业务 warning 不会错误阻断普通预览，除非规则被定义为 error。
+
+## 6. 测试方式
+
+- 回归测试：完整运行 P0 校验、渲染和 API 测试。
+- credential 测试：覆盖普通变量与凭据变量混合场景。
+- when 测试：覆盖 branch、environment、缺失字段和非法 type。
+- step 测试：逐个覆盖 dockerBuild、dockerPush、archiveArtifacts、junitReport、manualApproval、k8sDeploy 的合法与非法输入。
+- 业务规则测试：覆盖 dockerPush 前无 dockerBuild、生产部署前无 manualApproval、k8sDeploy 缺 kubeConfigId。
+- 快照测试：固定完整 Java 构建发布样例输出。
+- API 集成测试：通过 preview 接口验证 P1 样例端到端输出。
+
+## 7. 阶段退出条件
+
+- P1 所有新增能力有契约、有校验、有渲染、有测试。
+- P0 回归测试全部通过。
+- 完整构建发布样例达到可演示状态。
