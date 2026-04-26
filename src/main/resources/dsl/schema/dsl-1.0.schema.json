@@ -1,0 +1,307 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jerkins.local/schema/dsl-1.0.schema.json",
+  "title": "Jerkins Pipeline DSL 1.0",
+  "type": "object",
+  "required": ["version", "pipeline"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "pipeline": {
+      "$ref": "#/definitions/pipeline"
+    }
+  },
+  "definitions": {
+    "pipeline": {
+      "type": "object",
+      "required": ["name", "agent", "stages"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "agent": {
+          "$ref": "#/definitions/agent"
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/parameter"
+          },
+          "default": []
+        },
+        "environment": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/environment"
+          },
+          "default": []
+        },
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/stage"
+          }
+        },
+        "post": {
+          "$ref": "#/definitions/post",
+          "default": {}
+        }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["any", "label"]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "parameter": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "string"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "defaultValue": {
+              "type": "string",
+              "default": ""
+            },
+            "description": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "name", "choices"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "choice"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "choices": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "description": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "boolean"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "defaultValue": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        }
+      ]
+    },
+    "environment": {
+      "type": "object",
+      "required": ["key", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string"
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "required": ["name", "type", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "normal"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/step"
+          }
+        },
+        "post": {
+          "$ref": "#/definitions/post",
+          "default": {}
+        }
+      }
+    },
+    "post": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "success": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/step"
+          }
+        },
+        "failure": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/step"
+          }
+        },
+        "always": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/step"
+          }
+        }
+      }
+    },
+    "step": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "message"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "echo"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "command"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "shell"
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "command"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "bat"
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "repoUrl", "branch"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "checkoutCode"
+            },
+            "repoUrl": {
+              "type": "string",
+              "minLength": 1
+            },
+            "branch": {
+              "type": "string",
+              "minLength": 1
+            },
+            "credentialId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "goals"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "mavenBuild"
+            },
+            "jdk": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maven": {
+              "type": "string",
+              "minLength": 1
+            },
+            "goals": {
+              "type": "string",
+              "minLength": 1
+            },
+            "skipTests": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        }
+      ]
+    }
+  }
+}

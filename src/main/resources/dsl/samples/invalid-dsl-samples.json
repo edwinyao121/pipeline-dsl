@@ -1,0 +1,221 @@
+{
+  "samples": [
+    {
+      "name": "missing pipeline",
+      "dsl": {
+        "version": "1.0"
+      },
+      "expectedIssues": [
+        {
+          "path": "pipeline",
+          "code": "REQUIRED",
+          "message": "pipeline is required.",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "unsupported agent none",
+      "dsl": {
+        "version": "1.0",
+        "pipeline": {
+          "name": "agent-none",
+          "agent": {
+            "type": "none"
+          },
+          "stages": [
+            {
+              "name": "Build",
+              "type": "normal",
+              "steps": [
+                {
+                  "type": "echo",
+                  "message": "build"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedIssues": [
+        {
+          "path": "pipeline.agent.type",
+          "code": "INVALID_ENUM",
+          "message": "agent type must be any or label in P0.",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "unknown step",
+      "dsl": {
+        "version": "1.0",
+        "pipeline": {
+          "name": "unknown-step",
+          "agent": {
+            "type": "any"
+          },
+          "stages": [
+            {
+              "name": "Build",
+              "type": "normal",
+              "steps": [
+                {
+                  "type": "dockerBuild",
+                  "imageName": "demo"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedIssues": [
+        {
+          "path": "pipeline.stages[0].steps[0].type",
+          "code": "UNKNOWN_STEP",
+          "message": "dockerBuild is outside the P0 step whitelist.",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "duplicate stage names",
+      "dsl": {
+        "version": "1.0",
+        "pipeline": {
+          "name": "duplicate-stage",
+          "agent": {
+            "type": "any"
+          },
+          "stages": [
+            {
+              "name": "Build",
+              "type": "normal",
+              "steps": [
+                {
+                  "type": "echo",
+                  "message": "first"
+                }
+              ]
+            },
+            {
+              "name": "Build",
+              "type": "normal",
+              "steps": [
+                {
+                  "type": "echo",
+                  "message": "second"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedIssues": [
+        {
+          "path": "pipeline.stages[1].name",
+          "code": "DUPLICATE_NAME",
+          "message": "stage name must be unique.",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "dangerous shell command",
+      "dsl": {
+        "version": "1.0",
+        "pipeline": {
+          "name": "dangerous-command",
+          "agent": {
+            "type": "any"
+          },
+          "stages": [
+            {
+              "name": "Clean",
+              "type": "normal",
+              "steps": [
+                {
+                  "type": "shell",
+                  "command": "rm -rf /"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedIssues": [
+        {
+          "path": "pipeline.stages[0].steps[0].command",
+          "code": "DANGEROUS_COMMAND",
+          "message": "command contains a blocked high-risk fragment.",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "production-like stage warning",
+      "dsl": {
+        "version": "1.0",
+        "pipeline": {
+          "name": "prod-deploy-name",
+          "agent": {
+            "type": "any"
+          },
+          "stages": [
+            {
+              "name": "Deploy Production",
+              "type": "normal",
+              "steps": [
+                {
+                  "type": "echo",
+                  "message": "manual approval is not in P0"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedIssues": [
+        {
+          "path": "pipeline.stages[0].name",
+          "code": "BEST_PRACTICE_WARNING",
+          "message": "production-like wording should be reviewed before execution.",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "invalid variable reference",
+      "dsl": {
+        "version": "1.0",
+        "pipeline": {
+          "name": "bad-variable",
+          "agent": {
+            "type": "any"
+          },
+          "stages": [
+            {
+              "name": "Checkout",
+              "type": "normal",
+              "steps": [
+                {
+                  "type": "checkoutCode",
+                  "repoUrl": "https://git.example.com/demo/demo-app.git",
+                  "branch": "${new File('/tmp/x').text}"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "expectedIssues": [
+        {
+          "path": "pipeline.stages[0].steps[0].branch",
+          "code": "INVALID_VARIABLE_REFERENCE",
+          "message": "branch only allows plain strings or controlled variable references.",
+          "severity": "error"
+        }
+      ]
+    }
+  ]
+}

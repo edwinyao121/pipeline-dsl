@@ -1,0 +1,32 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "minimal-pipeline",
+    "agent": {
+      "type": "any"
+    },
+    "parameters": [],
+    "environment": [],
+    "stages": [
+      {
+        "id": "prepare",
+        "name": "Prepare",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "echo",
+            "message": "start pipeline"
+          }
+        ]
+      }
+    ],
+    "post": {
+      "always": [
+        {
+          "type": "echo",
+          "message": "pipeline finished"
+        }
+      ]
+    }
+  }
+}

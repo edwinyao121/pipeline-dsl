@@ -1,0 +1,81 @@
+package com.jerkins.dsl.contract;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+
+public final class DslContract {
+    public static final String VERSION = "1.0";
+
+    public static final Set<String> P0_AGENT_TYPES = orderedSet("any", "label");
+    public static final Set<String> P0_PARAMETER_TYPES = orderedSet("string", "choice", "boolean");
+    public static final Set<String> P0_POST_CONDITIONS = orderedSet("success", "failure", "always");
+    public static final Set<String> P0_STEP_TYPES = orderedSet("echo", "shell", "bat", "checkoutCode", "mavenBuild");
+
+    public static final Set<String> P0_UNSUPPORTED_FEATURES = orderedSet(
+            "agent none",
+            "stage-level agent",
+            "credential environment",
+            "when",
+            "parallel",
+            "save",
+            "run",
+            "permission validation",
+            "version migration"
+    );
+
+    public static final Set<String> SEVERITIES = orderedSet("error", "warning");
+
+    public static final Map<String, String> ERROR_CODES = errorCodes();
+    public static final Map<String, Set<String>> P0_STEP_REQUIRED_FIELDS = stepRequiredFields();
+    public static final Map<String, Set<String>> P0_STEP_OPTIONAL_FIELDS = stepOptionalFields();
+
+    private DslContract() {
+    }
+
+    private static Map<String, String> errorCodes() {
+        Map<String, String> codes = new LinkedHashMap<String, String>();
+        codes.put("REQUIRED", "Required field is missing or blank.");
+        codes.put("INVALID_TYPE", "Field value type does not match the DSL contract.");
+        codes.put("INVALID_ENUM", "Field value is outside the supported enum.");
+        codes.put("UNSUPPORTED_VERSION", "DSL version is not supported.");
+        codes.put("UNSUPPORTED_FEATURE", "Feature is explicitly outside P0 scope.");
+        codes.put("UNKNOWN_FIELD", "Field is not defined by the DSL contract.");
+        codes.put("UNKNOWN_STEP", "Step type is not registered in the P0 whitelist.");
+        codes.put("DUPLICATE_NAME", "Name must be unique within its sibling collection.");
+        codes.put("EMPTY_ARRAY", "Array must contain at least one item.");
+        codes.put("INVALID_VARIABLE_REFERENCE", "Variable reference is outside the controlled expression format.");
+        codes.put("DANGEROUS_COMMAND", "Shell or bat command contains a high-risk command fragment.");
+        codes.put("RESERVED_ENVIRONMENT_KEY", "Environment key attempts to override a Jenkins reserved variable.");
+        codes.put("GROOVY_INJECTION_RISK", "String appears to contain arbitrary Groovy/script structure.");
+        codes.put("BEST_PRACTICE_WARNING", "Input is valid but may produce an unsafe or fragile pipeline.");
+        return Collections.unmodifiableMap(codes);
+    }
+
+    private static Map<String, Set<String>> stepRequiredFields() {
+        Map<String, Set<String>> fields = new LinkedHashMap<String, Set<String>>();
+        fields.put("echo", orderedSet("message"));
+        fields.put("shell", orderedSet("command"));
+        fields.put("bat", orderedSet("command"));
+        fields.put("checkoutCode", orderedSet("repoUrl", "branch"));
+        fields.put("mavenBuild", orderedSet("goals"));
+        return Collections.unmodifiableMap(fields);
+    }
+
+    private static Map<String, Set<String>> stepOptionalFields() {
+        Map<String, Set<String>> fields = new LinkedHashMap<String, Set<String>>();
+        fields.put("echo", orderedSet());
+        fields.put("shell", orderedSet());
+        fields.put("bat", orderedSet());
+        fields.put("checkoutCode", orderedSet("credentialId"));
+        fields.put("mavenBuild", orderedSet("jdk", "maven", "skipTests"));
+        return Collections.unmodifiableMap(fields);
+    }
+
+    private static Set<String> orderedSet(String... values) {
+        return Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList(values)));
+    }
+}

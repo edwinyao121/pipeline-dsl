@@ -1,0 +1,100 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "java-maven-build",
+    "agent": {
+      "type": "label",
+      "label": "linux && maven"
+    },
+    "parameters": [
+      {
+        "type": "string",
+        "name": "BRANCH",
+        "defaultValue": "main",
+        "description": "Git branch"
+      },
+      {
+        "type": "choice",
+        "name": "BUILD_PROFILE",
+        "choices": ["dev", "test", "prod"],
+        "description": "Build profile"
+      },
+      {
+        "type": "boolean",
+        "name": "SKIP_TESTS",
+        "defaultValue": true,
+        "description": "Skip unit tests"
+      }
+    ],
+    "environment": [
+      {
+        "key": "APP_NAME",
+        "value": "demo-app"
+      },
+      {
+        "key": "MAVEN_OPTS",
+        "value": "-Xmx1024m"
+      }
+    ],
+    "stages": [
+      {
+        "id": "checkout",
+        "name": "Checkout",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "checkoutCode",
+            "repoUrl": "https://git.example.com/demo/demo-app.git",
+            "branch": "${params.BRANCH}",
+            "credentialId": "git-token"
+          }
+        ]
+      },
+      {
+        "id": "build",
+        "name": "Build",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "mavenBuild",
+            "jdk": "jdk17",
+            "maven": "maven3.8",
+            "goals": "clean package",
+            "skipTests": true
+          }
+        ]
+      },
+      {
+        "id": "verify",
+        "name": "Verify",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "shell",
+            "command": "ls -lh target"
+          }
+        ]
+      }
+    ],
+    "post": {
+      "success": [
+        {
+          "type": "echo",
+          "message": "build success"
+        }
+      ],
+      "failure": [
+        {
+          "type": "echo",
+          "message": "build failed"
+        }
+      ],
+      "always": [
+        {
+          "type": "echo",
+          "message": "build finished"
+        }
+      ]
+    }
+  }
+}
