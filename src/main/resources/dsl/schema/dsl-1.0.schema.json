@@ -60,7 +60,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["any", "label"]
+          "enum": ["any", "label", "none"]
         },
         "label": {
           "type": "string",
@@ -176,7 +176,7 @@
     },
     "stage": {
       "type": "object",
-      "required": ["name", "type", "steps"],
+      "required": ["name", "type"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -188,7 +188,10 @@
           "minLength": 1
         },
         "type": {
-          "const": "normal"
+          "enum": ["normal", "parallel"]
+        },
+        "agent": {
+          "$ref": "#/definitions/agent"
         },
         "when": {
           "$ref": "#/definitions/when"
@@ -198,6 +201,13 @@
           "minItems": 1,
           "items": {
             "$ref": "#/definitions/step"
+          }
+        },
+        "parallelStages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/stage"
           }
         },
         "post": {

@@ -45,25 +45,17 @@
 
 | 能力 | 支持值 |
 |---|---|
-| agent | `any`, `label` |
+| agent | `any`, `label`, `none` |
 | parameters | `string`, `choice`, `boolean` |
 | environment | 普通 `key` + `value` 字符串，或 `key` + `credentialId` |
-| stage | `normal`，可选 `when` |
+| stage | `normal` 或一层 `parallel`，可选 `when` 和 stage-level agent |
 | when | `branch`, `environment` |
 | post | `success`, `failure`, `always` |
 | steps | `echo`, `shell`, `bat`, `checkoutCode`, `mavenBuild`, `npmBuild`, `dockerBuild`, `dockerPush`, `archiveArtifacts`, `junitReport`, `manualApproval`, `k8sDeploy` |
 
-## 暂不支持范围
+## 集成能力
 
-| 能力 | 后续归属 | 当前行为 |
-|---|---|---|
-| `agent none` | P2 或独立增强 | error |
-| stage-level agent | P2 或独立增强 | error |
-| `parallel` | P2 | error |
-| 保存 DSL | P2 | 不提供接口 |
-| 执行流水线 | P2 | 不提供接口 |
-| 权限校验 | P2 | 不做凭据或 agent 权限判断 |
-| 版本迁移 | P2 | 非 `1.0` 直接 error |
+Phase 5 支持一层 `parallel`、stage-level agent、保存 DSL、读取后重新预览、执行流水线、敏感资源权限校验、`0.9` 到 `1.0` 自动版本迁移，以及可注入的 Jenkins syntax validation。
 
 ## 字段规则
 
@@ -71,7 +63,7 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---:|---|
-| `pipeline.agent.type` | enum | 是 | `any` 或 `label` |
+| `pipeline.agent.type` | enum | 是 | `any`、`label` 或 `none` |
 | `pipeline.agent.label` | string | `type=label` 时是 | Jenkins agent label 表达式 |
 
 ### parameters
@@ -98,9 +90,11 @@
 |---|---|---:|---|
 | `id` | string | 否 | 前端可用的稳定标识，后端 P0 不依赖 |
 | `name` | string | 是 | stage 名称，同级不可重复 |
-| `type` | enum | 是 | P0 固定为 `normal` |
+| `type` | enum | 是 | `normal` 或 `parallel` |
+| `agent` | object | pipeline agent 为 `none` 时可执行 stage 必填 | stage-level agent |
 | `when` | object | 否 | 只支持 branch/environment 条件 |
-| `steps` | array | 是 | 至少 1 个受支持 step |
+| `steps` | array | normal stage 必填 | 至少 1 个受支持 step |
+| `parallelStages` | array | parallel stage 必填 | 只允许一层普通 stage，名称同级不可重复 |
 | `post` | object | 否 | stage 级 post，仍只支持 `success/failure/always` |
 
 ### when
@@ -188,7 +182,7 @@
 
 ## warning 与 error
 
-error 表示 DSL 不能进入渲染或执行链路。包括结构缺失、类型错误、未知 step、P0 外能力、高风险命令、保留变量覆盖和 Groovy 注入风险。
+error 表示 DSL 不能进入渲染或执行链路。包括结构缺失、类型错误、未知 step、权限不足、高风险命令、保留变量覆盖和 Groovy 注入风险。
 
 warning 表示 DSL 结构合法且可继续 preview，但存在最佳实践风险。Phase 4 warning 包括生产语义 stage/namespace、`main/master/release*` 分支以及 `dockerPush` 前未出现 `dockerBuild`。
 

@@ -1,6 +1,7 @@
 package com.jerkins.dsl.render;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.jerkins.dsl.model.AgentModel;
 import com.jerkins.dsl.model.EnvironmentModel;
 import com.jerkins.dsl.model.DslModel;
 import com.jerkins.dsl.model.ParameterModel;
@@ -48,6 +49,10 @@ public final class JenkinsfileRenderer {
     private void renderAgent(PipelineModel pipeline, RenderContext context) {
         if ("any".equals(pipeline.getAgent().getType())) {
             context.line("agent any");
+            return;
+        }
+        if ("none".equals(pipeline.getAgent().getType())) {
+            context.line("agent none");
             return;
         }
         context.line("agent {");
@@ -130,7 +135,20 @@ public final class JenkinsfileRenderer {
     private void renderStage(StageModel stage, RenderContext context) {
         context.line("stage(" + GroovyStrings.quote(stage.getName()) + ") {");
         context.indent();
+        renderStageAgent(stage.getAgent(), context);
         renderWhen(stage.getWhen(), context);
+        if ("parallel".equals(stage.getType())) {
+            context.line("parallel {");
+            context.indent();
+            for (StageModel parallelStage : stage.getParallelStages()) {
+                renderStage(parallelStage, context);
+            }
+            context.outdent();
+            context.line("}");
+            context.outdent();
+            context.line("}");
+            return;
+        }
         context.line("steps {");
         context.indent();
         renderSteps(stage.getSteps(), context);
@@ -139,6 +157,21 @@ public final class JenkinsfileRenderer {
         if (!stage.getPost().getStepsByCondition().isEmpty()) {
             renderPost(stage.getPost(), context);
         }
+        context.outdent();
+        context.line("}");
+    }
+
+    private void renderStageAgent(AgentModel agent, RenderContext context) {
+        if (agent == null) {
+            return;
+        }
+        if ("any".equals(agent.getType())) {
+            context.line("agent any");
+            return;
+        }
+        context.line("agent {");
+        context.indent();
+        context.line("label " + GroovyStrings.quote(agent.getLabel()));
         context.outdent();
         context.line("}");
     }

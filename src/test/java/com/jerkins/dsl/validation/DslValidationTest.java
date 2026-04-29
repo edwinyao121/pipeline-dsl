@@ -47,7 +47,7 @@ class DslValidationTest {
 
     @Test
     void structureValidationReportsMissingAndInvalidFields() {
-        ValidationResult result = new DslValidator().validate("{\"version\":\"2.0\",\"pipeline\":{\"agent\":{\"type\":\"none\"},\"stages\":[]}}");
+        ValidationResult result = new DslValidator().validate("{\"version\":\"2.0\",\"pipeline\":{\"agent\":{\"type\":\"docker\"},\"stages\":[]}}");
 
         assertFalse(result.isValid());
         assertIssue(result, "version", "UNSUPPORTED_VERSION", "error");
@@ -215,6 +215,39 @@ class DslValidationTest {
         assertIssue(result, "pipeline.stages[1].name", "BEST_PRACTICE_WARNING", "warning");
         assertIssue(result, "pipeline.stages[1].steps[0].namespace", "BEST_PRACTICE_WARNING", "warning");
         assertIssue(result, "pipeline.stages[2].steps[0]", "PROD_DEPLOY_REQUIRES_APPROVAL", "error");
+    }
+
+    @Test
+    void phase5AcceptsOneLevelParallelAndStageLevelAgents() {
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"phase5\",\"agent\":{\"type\":\"none\"},\"stages\":["
+                + "{\"name\":\"Build Matrix\",\"type\":\"parallel\",\"parallelStages\":["
+                + "{\"name\":\"Linux\",\"type\":\"normal\",\"agent\":{\"type\":\"label\",\"label\":\"linux\"},\"when\":{\"type\":\"branch\",\"pattern\":\"feature/*\"},\"steps\":[{\"type\":\"echo\",\"message\":\"linux\"}]},"
+                + "{\"name\":\"Windows\",\"type\":\"normal\",\"agent\":{\"type\":\"label\",\"label\":\"windows\"},\"steps\":[{\"type\":\"bat\",\"command\":\"gradlew.bat test\"}]}"
+                + "]}"
+                + "]}}";
+
+        ValidationResult result = new DslValidator().validate(json);
+
+        assertTrue(result.isValid(), result.getIssues().toString());
+    }
+
+    @Test
+    void phase5RejectsNestedParallelDuplicateParallelChildrenAndMissingAgentUnderPipelineNone() {
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"phase5-bad\",\"agent\":{\"type\":\"none\"},\"stages\":["
+                + "{\"name\":\"Build\",\"type\":\"normal\",\"steps\":[{\"type\":\"echo\",\"message\":\"missing agent\"}]},"
+                + "{\"name\":\"Matrix\",\"type\":\"parallel\",\"parallelStages\":["
+                + "{\"name\":\"Linux\",\"type\":\"normal\",\"agent\":{\"type\":\"label\",\"label\":\"linux\"},\"steps\":[{\"type\":\"echo\",\"message\":\"linux\"}]},"
+                + "{\"name\":\"Linux\",\"type\":\"normal\",\"agent\":{\"type\":\"label\",\"label\":\"linux\"},\"steps\":[{\"type\":\"echo\",\"message\":\"duplicate\"}]},"
+                + "{\"name\":\"Nested\",\"type\":\"parallel\",\"parallelStages\":[{\"name\":\"Inner\",\"type\":\"normal\",\"agent\":{\"type\":\"label\",\"label\":\"linux\"},\"steps\":[{\"type\":\"echo\",\"message\":\"inner\"}]}]}"
+                + "]}"
+                + "]}}";
+
+        ValidationResult result = new DslValidator().validate(json);
+
+        assertFalse(result.isValid());
+        assertIssue(result, "pipeline.stages[0].agent", "AGENT_REQUIRED", "error");
+        assertIssue(result, "pipeline.stages[1].parallelStages[1].name", "DUPLICATE_NAME", "error");
+        assertIssue(result, "pipeline.stages[1].parallelStages[2].type", "NESTED_PARALLEL_UNSUPPORTED", "error");
     }
 
     private static void assertIssue(ValidationResult result, String path, String code, String severity) {

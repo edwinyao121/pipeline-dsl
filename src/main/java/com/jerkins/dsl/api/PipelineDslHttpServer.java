@@ -21,8 +21,10 @@ public final class PipelineDslHttpServer {
 
     public static PipelineDslHttpServer create(int port, PipelineDslApi api) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
-        server.createContext("/api/pipeline-dsl/validate", new ApiHandler(api, true));
-        server.createContext("/api/pipeline-dsl/preview", new ApiHandler(api, false));
+        server.createContext("/api/pipeline-dsl/validate", new ApiHandler(api, "validate"));
+        server.createContext("/api/pipeline-dsl/preview", new ApiHandler(api, "preview"));
+        server.createContext("/api/pipeline-dsl/save", new ApiHandler(api, "save"));
+        server.createContext("/api/pipeline-dsl/run", new ApiHandler(api, "run"));
         return new PipelineDslHttpServer(server);
     }
 
@@ -40,11 +42,11 @@ public final class PipelineDslHttpServer {
 
     private static final class ApiHandler implements HttpHandler {
         private final PipelineDslApi api;
-        private final boolean validate;
+        private final String action;
 
-        private ApiHandler(PipelineDslApi api, boolean validate) {
+        private ApiHandler(PipelineDslApi api, String action) {
             this.api = api;
-            this.validate = validate;
+            this.action = action;
         }
 
         public void handle(HttpExchange exchange) throws IOException {
@@ -55,7 +57,15 @@ public final class PipelineDslHttpServer {
             } else {
                 String body = readBody(exchange.getRequestBody());
                 String contentType = first(exchange.getRequestHeaders(), "Content-Type");
-                result = validate ? api.validate(body, contentType) : api.preview(body, contentType);
+                if ("validate".equals(action)) {
+                    result = api.validate(body, contentType);
+                } else if ("save".equals(action)) {
+                    result = api.save(body, contentType);
+                } else if ("run".equals(action)) {
+                    result = api.run(body, contentType);
+                } else {
+                    result = api.preview(body, contentType);
+                }
             }
             byte[] bytes = result.getBody().getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");

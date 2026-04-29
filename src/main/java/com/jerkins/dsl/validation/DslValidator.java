@@ -75,29 +75,29 @@ public final class DslValidator {
     private void validatePipeline(JsonNode pipeline, ValidationResult result) {
         rejectUnknownFields(pipeline, "pipeline", setOf("name", "agent", "parameters", "environment", "stages", "post"), result);
         requireText(pipeline, "name", "pipeline.name", result);
-        validateAgent(pipeline.get("agent"), result);
+        validateAgent(pipeline.get("agent"), "pipeline.agent", result);
         validateParameters(pipeline.get("parameters"), result);
         validateEnvironment(pipeline.get("environment"), result);
-        validateStages(pipeline.get("stages"), result);
+        validateStages(pipeline.get("stages"), pipeline.path("agent").path("type").asText(), result);
         validatePost(pipeline.get("post"), "pipeline.post", result);
     }
 
-    private void validateAgent(JsonNode agent, ValidationResult result) {
+    private void validateAgent(JsonNode agent, String path, ValidationResult result) {
         if (agent == null || agent.isNull()) {
-            result.addError("pipeline.agent", "REQUIRED", "agent is required.");
+            result.addError(path, "REQUIRED", "agent is required.");
             return;
         }
         if (!agent.isObject()) {
-            result.addError("pipeline.agent", "INVALID_TYPE", "agent must be an object.");
+            result.addError(path, "INVALID_TYPE", "agent must be an object.");
             return;
         }
-        rejectUnknownFields(agent, "pipeline.agent", setOf("type", "label"), result);
-        if (requireText(agent, "type", "pipeline.agent.type", result)) {
+        rejectUnknownFields(agent, path, setOf("type", "label"), result);
+        if (requireText(agent, "type", path + ".type", result)) {
             String type = agent.get("type").asText();
             if (!DslContract.P0_AGENT_TYPES.contains(type)) {
-                result.addError("pipeline.agent.type", "INVALID_ENUM", "agent type must be any or label in P0.");
+                result.addError(path + ".type", "INVALID_ENUM", "agent type must be any, label, or none.");
             } else if ("label".equals(type)) {
-                requireText(agent, "label", "pipeline.agent.label", result);
+                requireText(agent, "label", path + ".label", result);
             }
         }
     }
@@ -194,7 +194,7 @@ public final class DslValidator {
         }
     }
 
-    private void validateStages(JsonNode stages, ValidationResult result) {
+    private void validateStages(JsonNode stages, String pipelineAgentType, ValidationResult result) {
         if (stages == null || stages.isNull()) {
             result.addError("pipeline.stages", "REQUIRED", "stages is required.");
             return;
@@ -215,27 +215,82 @@ public final class DslValidator {
                 result.addError(path, "INVALID_TYPE", "stage must be an object.");
                 continue;
             }
-            rejectUnknownFields(stage, path, setOf("id", "name", "type", "steps", "post", "agent", "when", "parallelStages"), result);
-            if (requireText(stage, "name", path + ".name", result)) {
-                String name = stage.get("name").asText();
-                trackDuplicate(names, name, path + ".name", result);
-                if (name.toLowerCase().contains("prod") || name.toLowerCase().contains("production")) {
-                    result.addWarning(path + ".name", "BEST_PRACTICE_WARNING", "production-like wording should be reviewed before execution.");
-                }
+            validateStage(stage, path, names, pipelineAgentType, false,
+                    hasEarlierManualApproval(stages, i), hasEarlierDockerBuild(stages, i), result);
+        }
+    }
+
+    private void validateStage(JsonNode stage, String path, Set<String> siblingNames, String pipelineAgentType,
+            boolean insideParallel, boolean earlierManualApproval, boolean earlierDockerBuild, ValidationResult result) {
+        rejectUnknownFields(stage, path, setOf("id", "name", "type", "steps", "post", "agent", "when", "parallelStages"), result);
+        if (requireText(stage, "name", path + ".name", result)) {
+            String name = stage.get("name").asText();
+            trackDuplicate(siblingNames, name, path + ".name", result);
+            if (name.toLowerCase().contains("prod") || name.toLowerCase().contains("production")) {
+                result.addWarning(path + ".name", "BEST_PRACTICE_WARNING", "production-like wording should be reviewed before execution.");
             }
-            if (requireText(stage, "type", path + ".type", result) && !"normal".equals(stage.get("type").asText())) {
-                result.addError(path + ".type", "INVALID_ENUM", "stage type must be normal in P0.");
-            }
-            if (stage.has("agent")) {
-                result.addError(path + ".agent", "UNSUPPORTED_FEATURE", "stage-level agent is outside P0 scope.");
-            }
-            validateWhen(stage.get("when"), path + ".when", result);
-            if (stage.has("parallelStages")) {
-                result.addError(path + ".parallelStages", "UNSUPPORTED_FEATURE", "parallel is outside P0 scope.");
-            }
-            validateSteps(stage.get("steps"), path + ".steps", result);
-            validateStageBusinessRules(stage, path, hasEarlierManualApproval(stages, i), hasEarlierDockerBuild(stages, i), result);
+        }
+        if (!requireText(stage, "type", path + ".type", result)) {
+            return;
+        }
+        String type = stage.get("type").asText();
+        if (!"normal".equals(type) && !"parallel".equals(type)) {
+            result.addError(path + ".type", "INVALID_ENUM", "stage type must be normal or parallel.");
+            return;
+        }
+        if (insideParallel && "parallel".equals(type)) {
+            result.addError(path + ".type", "NESTED_PARALLEL_UNSUPPORTED", "parallel stages support one level only.");
+            return;
+        }
+        if (stage.has("agent")) {
+            validateAgent(stage.get("agent"), path + ".agent", result);
+        }
+        validateWhen(stage.get("when"), path + ".when", result);
+        if ("parallel".equals(type)) {
+            validateParallelStage(stage, path, pipelineAgentType, earlierManualApproval, earlierDockerBuild, result);
             validatePost(stage.get("post"), path + ".post", result);
+            return;
+        }
+        if (stage.has("parallelStages")) {
+            result.addError(path + ".parallelStages", "INVALID_TYPE", "normal stage must not define parallelStages.");
+        }
+        if ("none".equals(pipelineAgentType) && !stage.has("agent")) {
+            result.addError(path + ".agent", "AGENT_REQUIRED",
+                    "stage-level agent is required when pipeline agent is none.");
+        }
+        validateSteps(stage.get("steps"), path + ".steps", result);
+        validateStageBusinessRules(stage, path, earlierManualApproval, earlierDockerBuild, result);
+        validatePost(stage.get("post"), path + ".post", result);
+    }
+
+    private void validateParallelStage(JsonNode stage, String path, String pipelineAgentType,
+            boolean earlierManualApproval, boolean earlierDockerBuild, ValidationResult result) {
+        if (stage.has("steps")) {
+            result.addError(path + ".steps", "INVALID_TYPE", "parallel stage must use parallelStages instead of steps.");
+        }
+        JsonNode parallelStages = stage.get("parallelStages");
+        if (parallelStages == null || parallelStages.isNull()) {
+            result.addError(path + ".parallelStages", "REQUIRED", "parallelStages is required.");
+            return;
+        }
+        if (!parallelStages.isArray()) {
+            result.addError(path + ".parallelStages", "INVALID_TYPE", "parallelStages must be an array.");
+            return;
+        }
+        if (parallelStages.size() == 0) {
+            result.addError(path + ".parallelStages", "EMPTY_ARRAY", "parallelStages must contain at least one stage.");
+            return;
+        }
+        Set<String> names = new HashSet<String>();
+        for (int i = 0; i < parallelStages.size(); i++) {
+            JsonNode child = parallelStages.get(i);
+            String childPath = path + ".parallelStages[" + i + "]";
+            if (!child.isObject()) {
+                result.addError(childPath, "INVALID_TYPE", "parallel child stage must be an object.");
+                continue;
+            }
+            validateStage(child, childPath, names, pipelineAgentType, true,
+                    earlierManualApproval, earlierDockerBuild, result);
         }
     }
 

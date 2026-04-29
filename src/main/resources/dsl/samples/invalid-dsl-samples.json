@@ -15,13 +15,13 @@
       ]
     },
     {
-      "name": "unsupported agent none",
+      "name": "unsupported agent docker",
       "dsl": {
         "version": "1.0",
         "pipeline": {
-          "name": "agent-none",
+          "name": "agent-docker",
           "agent": {
-            "type": "none"
+            "type": "docker"
           },
           "stages": [
             {
@@ -41,7 +41,7 @@
         {
           "path": "pipeline.agent.type",
           "code": "INVALID_ENUM",
-          "message": "agent type must be any or label in P0.",
+          "message": "agent type must be any, label, or none.",
           "severity": "error"
         }
       ]

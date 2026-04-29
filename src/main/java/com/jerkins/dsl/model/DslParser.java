@@ -72,10 +72,24 @@ public final class DslParser {
     private List<StageModel> stages(JsonNode stages) {
         List<StageModel> models = new ArrayList<StageModel>();
         for (JsonNode stage : stages) {
-            models.add(new StageModel(text(stage.path("name")), text(stage.path("type")),
-                    when(stage.path("when")), steps(stage.path("steps")), post(stage.path("post"))));
+            models.add(stage(stage));
         }
         return models;
+    }
+
+    private StageModel stage(JsonNode stage) {
+        List<StepModel> steps = "parallel".equals(text(stage.path("type")))
+                ? new ArrayList<StepModel>() : steps(stage.path("steps"));
+        return new StageModel(text(stage.path("name")), text(stage.path("type")),
+                agent(stage.path("agent")), when(stage.path("when")), steps,
+                stages(stage.path("parallelStages")), post(stage.path("post")));
+    }
+
+    private AgentModel agent(JsonNode agent) {
+        if (agent == null || agent.isMissingNode() || agent.isNull()) {
+            return null;
+        }
+        return new AgentModel(text(agent.path("type")), text(agent.path("label")));
     }
 
     private WhenModel when(JsonNode when) {

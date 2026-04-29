@@ -10,7 +10,7 @@ import java.util.Set;
 public final class DslContract {
     public static final String VERSION = "1.0";
 
-    public static final Set<String> P0_AGENT_TYPES = orderedSet("any", "label");
+    public static final Set<String> P0_AGENT_TYPES = orderedSet("any", "label", "none");
     public static final Set<String> P0_PARAMETER_TYPES = orderedSet("string", "choice", "boolean");
     public static final Set<String> P0_POST_CONDITIONS = orderedSet("success", "failure", "always");
     public static final Set<String> P0_STEP_TYPES = orderedSet("echo", "shell", "bat", "checkoutCode", "mavenBuild",
@@ -18,15 +18,7 @@ public final class DslContract {
     public static final Set<String> WHEN_TYPES = orderedSet("branch", "environment");
     public static final Set<String> DEPLOY_TARGETS = orderedSet("dev", "test", "staging", "prod");
 
-    public static final Set<String> P0_UNSUPPORTED_FEATURES = orderedSet(
-            "agent none",
-            "stage-level agent",
-            "parallel",
-            "save",
-            "run",
-            "permission validation",
-            "version migration"
-    );
+    public static final Set<String> P0_UNSUPPORTED_FEATURES = orderedSet();
 
     public static final Set<String> SEVERITIES = orderedSet("error", "warning");
     public static final Set<String> JENKINS_RESERVED_ENVIRONMENT_KEYS = orderedSet(
@@ -68,6 +60,14 @@ public final class DslContract {
         codes.put("INVALID_ENUM", "Field value is outside the supported enum.");
         codes.put("UNSUPPORTED_VERSION", "DSL version is not supported.");
         codes.put("UNSUPPORTED_FEATURE", "Feature is explicitly outside P0 scope.");
+        codes.put("AGENT_REQUIRED", "Executable stage requires an agent when pipeline agent is none.");
+        codes.put("NESTED_PARALLEL_UNSUPPORTED", "parallel stages support one level only.");
+        codes.put("PERMISSION_DENIED", "User is not allowed to use the requested resource or action.");
+        codes.put("NOT_FOUND", "Requested saved DSL was not found.");
+        codes.put("JENKINS_VALIDATION_FAILED", "Jenkins Declarative Pipeline syntax validation failed.");
+        codes.put("JENKINS_VALIDATION_TIMEOUT", "Jenkins syntax validation timed out.");
+        codes.put("JENKINS_AUTH_FAILED", "Jenkins authentication failed.");
+        codes.put("JENKINS_UNAVAILABLE", "Jenkins service is unavailable.");
         codes.put("UNKNOWN_FIELD", "Field is not defined by the DSL contract.");
         codes.put("UNKNOWN_STEP", "Step type is not registered in the P0 whitelist.");
         codes.put("DUPLICATE_NAME", "Name must be unique within its sibling collection.");

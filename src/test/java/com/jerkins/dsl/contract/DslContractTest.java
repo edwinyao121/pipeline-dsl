@@ -22,22 +22,22 @@ class DslContractTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
-    void centralizedContractFreezesPhase4Scope() {
+    void centralizedContractFreezesPhase5Scope() {
         assertEquals("1.0", DslContract.VERSION);
-        assertEquals(setOf("any", "label"), new HashSet<String>(DslContract.P0_AGENT_TYPES));
+        assertEquals(setOf("any", "label", "none"), new HashSet<String>(DslContract.P0_AGENT_TYPES));
         assertEquals(setOf("string", "choice", "boolean"), new HashSet<String>(DslContract.P0_PARAMETER_TYPES));
         assertEquals(setOf("success", "failure", "always"), new HashSet<String>(DslContract.P0_POST_CONDITIONS));
         assertEquals(setOf("echo", "shell", "bat", "checkoutCode", "mavenBuild", "npmBuild",
                 "dockerBuild", "dockerPush", "archiveArtifacts", "junitReport", "manualApproval", "k8sDeploy"),
                 new HashSet<String>(DslContract.P0_STEP_TYPES));
 
-        assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("agent none"));
-        assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("stage-level agent"));
-        assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("parallel"));
-        assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("save"));
-        assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("run"));
-        assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("permission validation"));
-        assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("version migration"));
+        assertFalse(DslContract.P0_UNSUPPORTED_FEATURES.contains("agent none"));
+        assertFalse(DslContract.P0_UNSUPPORTED_FEATURES.contains("stage-level agent"));
+        assertFalse(DslContract.P0_UNSUPPORTED_FEATURES.contains("parallel"));
+        assertFalse(DslContract.P0_UNSUPPORTED_FEATURES.contains("save"));
+        assertFalse(DslContract.P0_UNSUPPORTED_FEATURES.contains("run"));
+        assertFalse(DslContract.P0_UNSUPPORTED_FEATURES.contains("permission validation"));
+        assertFalse(DslContract.P0_UNSUPPORTED_FEATURES.contains("version migration"));
     }
 
     @Test
@@ -125,7 +125,7 @@ class DslContractTest {
 
         assertTrue(contract.contains("DSL 1.0"));
         assertTrue(contract.contains("当前支持范围"));
-        assertTrue(contract.contains("暂不支持范围"));
+        assertTrue(contract.contains("集成能力"));
         assertTrue(contract.contains("字段路径"));
         assertTrue(contract.contains("warning 与 error"));
         assertTrue(contract.contains("字符串策略"));
