@@ -8,6 +8,7 @@ import com.jerkins.dsl.model.PipelineModel;
 import com.jerkins.dsl.model.PostModel;
 import com.jerkins.dsl.model.StageModel;
 import com.jerkins.dsl.model.StepModel;
+import com.jerkins.dsl.model.WhenModel;
 
 import java.util.List;
 
@@ -102,7 +103,11 @@ public final class JenkinsfileRenderer {
         context.line("environment {");
         context.indent();
         for (EnvironmentModel item : pipeline.getEnvironment()) {
-            context.line(item.getKey() + " = " + GroovyStrings.quote(item.getValue()));
+            if (item.getCredentialId() != null) {
+                context.line(item.getKey() + " = credentials(" + GroovyStrings.quote(item.getCredentialId()) + ")");
+            } else {
+                context.line(item.getKey() + " = " + GroovyStrings.quote(item.getValue()));
+            }
         }
         context.outdent();
         context.line("}");
@@ -125,6 +130,7 @@ public final class JenkinsfileRenderer {
     private void renderStage(StageModel stage, RenderContext context) {
         context.line("stage(" + GroovyStrings.quote(stage.getName()) + ") {");
         context.indent();
+        renderWhen(stage.getWhen(), context);
         context.line("steps {");
         context.indent();
         renderSteps(stage.getSteps(), context);
@@ -132,6 +138,22 @@ public final class JenkinsfileRenderer {
         context.line("}");
         if (!stage.getPost().getStepsByCondition().isEmpty()) {
             renderPost(stage.getPost(), context);
+        }
+        context.outdent();
+        context.line("}");
+    }
+
+    private void renderWhen(WhenModel when, RenderContext context) {
+        if (when == null) {
+            return;
+        }
+        context.line("when {");
+        context.indent();
+        if ("branch".equals(when.getType())) {
+            context.line("branch " + GroovyStrings.quote(when.getPattern()));
+        } else if ("environment".equals(when.getType())) {
+            context.line("environment name: " + GroovyStrings.quote(when.getName())
+                    + ", value: " + GroovyStrings.quote(when.getValue()));
         }
         context.outdent();
         context.line("}");

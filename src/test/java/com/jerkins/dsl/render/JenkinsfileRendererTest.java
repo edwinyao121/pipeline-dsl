@@ -127,6 +127,27 @@ class JenkinsfileRendererTest {
     }
 
     @Test
+    void rendersPhase4EnvironmentWhenAndP1Steps() throws IOException {
+        DslModel model = parseValidResource("/dsl/samples/java-release-pipeline.json");
+
+        String rendered = new JenkinsfileRenderer().render(model);
+
+        assertTrue(rendered.contains("    DOCKER_TOKEN = credentials('docker-token')\n"));
+        assertTrue(rendered.contains("      when {\n        branch 'main'\n      }\n"));
+        assertTrue(rendered.contains("        sh 'npm ci'\n"));
+        assertTrue(rendered.contains("        sh 'npm run build'\n"));
+        assertTrue(rendered.contains("        sh \"docker build -t registry.example.com/demo/demo-app:${params.VERSION} -f Dockerfile .\"\n"));
+        assertTrue(rendered.contains("        withDockerRegistry(credentialsId: 'docker-token') {\n"));
+        assertTrue(rendered.contains("          sh \"docker push registry.example.com/demo/demo-app:${params.VERSION}\"\n"));
+        assertTrue(rendered.contains("        archiveArtifacts artifacts: 'target/*.jar', fingerprint: true\n"));
+        assertTrue(rendered.contains("        junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: false\n"));
+        assertTrue(rendered.contains("        timeout(time: 30, unit: 'MINUTES') {\n"));
+        assertTrue(rendered.contains("          input message: 'Approve production deploy?', submitter: 'ops-team'\n"));
+        assertTrue(rendered.contains("        withCredentials([file(credentialsId: 'prod-kubeconfig', variable: 'KUBECONFIG')]) {\n"));
+        assertTrue(rendered.contains("          sh 'kubectl --context prod-cluster --namespace demo-prod apply -f k8s/deployment.yaml'\n"));
+    }
+
+    @Test
     void escapesStringsAndKeepsControlledReferencesInterpolated() {
         String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"escaping\",\"agent\":{\"type\":\"label\",\"label\":\"linux 'fast'\"},\"environment\":[{\"key\":\"MSG\",\"value\":\"hello ${BUILD_NUMBER}\"}],\"stages\":[{\"name\":\"Quote ' Stage\",\"type\":\"normal\",\"steps\":["
                 + "{\"type\":\"echo\",\"message\":\"single ' double \\\" slash \\\\ newline\\ntext\"},"

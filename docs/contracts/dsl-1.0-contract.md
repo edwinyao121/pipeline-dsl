@@ -1,6 +1,6 @@
 # DSL 1.0 契约说明
 
-本文档冻结 JSON DSL 1.0 的 P0 输入契约。Phase 0 只定义契约、样例和一致性测试，不实现 DSL 解析、业务校验、Jenkinsfile 渲染、保存或执行。
+本文档冻结 JSON DSL 1.0 的当前输入契约。Phase 4 在 P0 稳定闭环上增加 P1 扩展能力：credential environment、`when`、制品/报告/镜像/人工审批/Kubernetes 部署相关 step。
 
 ## 技术栈
 
@@ -37,29 +37,28 @@
 | `pipeline.name` | string | 是 | 无 | 流水线显示名，非空 |
 | `pipeline.agent` | object | 是 | 无 | 全局 agent |
 | `pipeline.parameters` | array | 否 | `[]` | 构建参数 |
-| `pipeline.environment` | array | 否 | `[]` | 普通环境变量 |
+| `pipeline.environment` | array | 否 | `[]` | 普通环境变量或 Jenkins 凭据引用 |
 | `pipeline.stages` | array | 是 | 无 | 至少 1 个 stage |
 | `pipeline.post` | object | 否 | `{}` | 全局 post 动作 |
 
-## P0 支持范围
+## 当前支持范围
 
 | 能力 | 支持值 |
 |---|---|
 | agent | `any`, `label` |
 | parameters | `string`, `choice`, `boolean` |
-| environment | 普通 `key` + `value` 字符串 |
-| stage | `normal` |
+| environment | 普通 `key` + `value` 字符串，或 `key` + `credentialId` |
+| stage | `normal`，可选 `when` |
+| when | `branch`, `environment` |
 | post | `success`, `failure`, `always` |
-| steps | `echo`, `shell`, `bat`, `checkoutCode`, `mavenBuild` |
+| steps | `echo`, `shell`, `bat`, `checkoutCode`, `mavenBuild`, `npmBuild`, `dockerBuild`, `dockerPush`, `archiveArtifacts`, `junitReport`, `manualApproval`, `k8sDeploy` |
 
-## P0 暂不支持范围
+## 暂不支持范围
 
-| 能力 | 后续归属 | P0 行为 |
+| 能力 | 后续归属 | 当前行为 |
 |---|---|---|
 | `agent none` | P2 或独立增强 | error |
 | stage-level agent | P2 或独立增强 | error |
-| credential environment | P1 | error |
-| `when` | P1 | error |
 | `parallel` | P2 | error |
 | 保存 DSL | P2 | 不提供接口 |
 | 执行流水线 | P2 | 不提供接口 |
@@ -85,14 +84,13 @@
 
 ### environment
 
-P0 只支持普通变量：
-
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---:|---|
 | `key` | string | 是 | 非空，不允许覆盖 Jenkins 保留变量 |
-| `value` | string | 是 | 普通字符串或受控变量引用 |
+| `value` | string | 与 `credentialId` 二选一 | 普通字符串或受控变量引用 |
+| `credentialId` | string | 与 `value` 二选一 | Jenkins 凭据 ID，只渲染为 `credentials('...')` |
 
-凭据变量形态如 `credentialId` 不进入 P0。
+`value` 与 `credentialId` 互斥，不能同时出现。
 
 ### stages
 
@@ -101,8 +99,16 @@ P0 只支持普通变量：
 | `id` | string | 否 | 前端可用的稳定标识，后端 P0 不依赖 |
 | `name` | string | 是 | stage 名称，同级不可重复 |
 | `type` | enum | 是 | P0 固定为 `normal` |
-| `steps` | array | 是 | 至少 1 个 P0 step |
+| `when` | object | 否 | 只支持 branch/environment 条件 |
+| `steps` | array | 是 | 至少 1 个受支持 step |
 | `post` | object | 否 | stage 级 post，仍只支持 `success/failure/always` |
+
+### when
+
+| 类型 | 必填字段 | 渲染 |
+|---|---|---|
+| `branch` | `type`, `pattern` | `when { branch 'main' }` |
+| `environment` | `type`, `name`, `value` | `when { environment name: 'DEPLOY_TARGET', value: 'prod' }` |
 
 ## Step 字段说明
 
@@ -113,6 +119,13 @@ P0 只支持普通变量：
 | `bat` | `command` | 无 | 生成 `bat`，需要安全校验 |
 | `checkoutCode` | `repoUrl`, `branch` | `credentialId` | Git checkout 白名单 step |
 | `mavenBuild` | `goals` | `jdk`, `maven`, `skipTests` | Maven 构建白名单 step |
+| `npmBuild` | `script` | `packageManager`, `install` | npm 构建 step |
+| `dockerBuild` | `image`, `context` | `dockerfile`, `tag` | Docker 镜像构建 |
+| `dockerPush` | `image` | `tag`, `credentialId` | Docker 镜像推送 |
+| `archiveArtifacts` | `artifacts` | `fingerprint`, `allowEmptyArchive` | Jenkins 制品归档 |
+| `junitReport` | `testResults` | `allowEmptyResults` | JUnit 测试报告发布 |
+| `manualApproval` | `message` | `submitter`, `timeoutMinutes` | Jenkins input 人工审批 |
+| `k8sDeploy` | `kubeConfigId`, `namespace`, `manifest`, `deployTarget` | `clusterContext` | Kubernetes 部署，`deployTarget` 只能为 `dev/test/staging/prod` |
 
 ## 字符串策略
 
@@ -168,13 +181,18 @@ P0 只支持普通变量：
 | `DANGEROUS_COMMAND` | error | 命令包含阻断级风险片段 |
 | `RESERVED_ENVIRONMENT_KEY` | error | 覆盖 Jenkins 保留环境变量 |
 | `GROOVY_INJECTION_RISK` | error | 疑似任意 Groovy 注入 |
+| `MUTUALLY_EXCLUSIVE_FIELDS` | error | 互斥字段同时出现 |
+| `INVALID_NUMBER` | error | 数字超出允许范围 |
+| `PROD_DEPLOY_REQUIRES_APPROVAL` | error | 显式生产部署缺少人工审批 |
 | `BEST_PRACTICE_WARNING` | warning | 可继续预览但应人工确认 |
 
 ## warning 与 error
 
 error 表示 DSL 不能进入渲染或执行链路。包括结构缺失、类型错误、未知 step、P0 外能力、高风险命令、保留变量覆盖和 Groovy 注入风险。
 
-warning 表示 DSL 结构合法且可继续 preview，但存在最佳实践风险。P0 只冻结边界，例如 stage 名称含生产环境特征时返回 `BEST_PRACTICE_WARNING`，不直接阻断。
+warning 表示 DSL 结构合法且可继续 preview，但存在最佳实践风险。Phase 4 warning 包括生产语义 stage/namespace、`main/master/release*` 分支以及 `dockerPush` 前未出现 `dockerBuild`。
+
+只有显式 `k8sDeploy.deployTarget=prod` 且前置或同阶段没有 `manualApproval` 时返回 `PROD_DEPLOY_REQUIRES_APPROVAL` error。生产关键词命中只 warning，不做隐式阻断。
 
 ## 样例
 
@@ -182,6 +200,7 @@ warning 表示 DSL 结构合法且可继续 preview，但存在最佳实践风�
 |---|---|
 | `src/main/resources/dsl/samples/minimal-pipeline.json` | 最小可用流水线 |
 | `src/main/resources/dsl/samples/java-maven-pipeline.json` | Java Maven 构建流水线 |
+| `src/main/resources/dsl/samples/java-release-pipeline.json` | Phase 4 Java 构建发布流水线 |
 | `src/main/resources/dsl/samples/invalid-dsl-samples.json` | 非法 DSL 样例集，包含 expected issues |
 
 ## Phase 1 校验实现
@@ -190,4 +209,4 @@ Phase 1 的解析、模型转换、执行顺序、错误分级和校验规则见
 
 ## 冻结规则
 
-Phase 1 及后续阶段不得在未更新本文档、schema、样例和契约测试的情况下扩大 P0 范围。新增 step 必须同时补齐字段契约、校验规则、渲染映射和测试。
+后续阶段不得在未更新本文档、schema、样例和契约测试的情况下扩大 DSL 范围。新增 step 必须同时补齐字段契约、校验规则、渲染映射和测试。

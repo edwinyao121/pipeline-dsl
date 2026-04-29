@@ -64,7 +64,7 @@ public final class DslParser {
     private List<EnvironmentModel> environment(JsonNode environment) {
         List<EnvironmentModel> models = new ArrayList<EnvironmentModel>();
         for (JsonNode item : environment) {
-            models.add(new EnvironmentModel(text(item.path("key")), text(item.path("value"))));
+            models.add(new EnvironmentModel(text(item.path("key")), text(item.path("value")), text(item.path("credentialId"))));
         }
         return models;
     }
@@ -73,9 +73,17 @@ public final class DslParser {
         List<StageModel> models = new ArrayList<StageModel>();
         for (JsonNode stage : stages) {
             models.add(new StageModel(text(stage.path("name")), text(stage.path("type")),
-                    steps(stage.path("steps")), post(stage.path("post"))));
+                    when(stage.path("when")), steps(stage.path("steps")), post(stage.path("post"))));
         }
         return models;
+    }
+
+    private WhenModel when(JsonNode when) {
+        if (when == null || when.isMissingNode() || when.isNull()) {
+            return null;
+        }
+        return new WhenModel(text(when.path("type")), text(when.path("pattern")),
+                text(when.path("name")), text(when.path("value")));
     }
 
     private List<StepModel> steps(JsonNode steps) {

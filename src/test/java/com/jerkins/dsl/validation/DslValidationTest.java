@@ -107,7 +107,7 @@ class DslValidationTest {
 
     @Test
     void securityValidationBlocksUnknownStepDangerousCommandsReservedEnvironmentAndGroovyInjection() {
-        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"security\",\"agent\":{\"type\":\"any\"},\"environment\":[{\"key\":\"BUILD_NUMBER\",\"value\":\"1\"},{\"key\":\"SAFE\",\"value\":\"${new File('/tmp/x').text}\"}],\"stages\":[{\"name\":\"Build\",\"type\":\"normal\",\"steps\":[{\"type\":\"dockerBuild\",\"image\":\"app\"},{\"type\":\"shell\",\"command\":\"rm -rf /\"},{\"type\":\"bat\",\"command\":\"shutdown /s\"},{\"type\":\"checkoutCode\",\"repoUrl\":\"https://git.example.com/acme/app.git\",\"branch\":\"${evaluate('main')}\"}]}]}}";
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"security\",\"agent\":{\"type\":\"any\"},\"environment\":[{\"key\":\"BUILD_NUMBER\",\"value\":\"1\"},{\"key\":\"SAFE\",\"value\":\"${new File('/tmp/x').text}\"}],\"stages\":[{\"name\":\"Build\",\"type\":\"normal\",\"steps\":[{\"type\":\"uploadArtifact\",\"path\":\"target/app.jar\"},{\"type\":\"shell\",\"command\":\"rm -rf /\"},{\"type\":\"bat\",\"command\":\"shutdown /s\"},{\"type\":\"checkoutCode\",\"repoUrl\":\"https://git.example.com/acme/app.git\",\"branch\":\"${evaluate('main')}\"}]}]}}";
 
         ValidationResult result = new DslValidator().validate(json);
 
@@ -129,6 +129,92 @@ class DslValidationTest {
         assertTrue(result.isValid());
         assertEquals(0, result.getErrors().size());
         assertIssue(result, "pipeline.stages[0].name", "BEST_PRACTICE_WARNING", "warning");
+    }
+
+    @Test
+    void phase4AcceptsCredentialEnvironmentWhenAndP1Steps() throws IOException {
+        ValidationResult result = new DslValidator().validate(readResource("/dsl/samples/java-release-pipeline.json"));
+
+        assertTrue(result.isValid(), result.getIssues().toString());
+        assertEquals(0, result.getErrors().size());
+    }
+
+    @Test
+    void credentialEnvironmentRequiresEitherValueOrCredentialId() {
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"env\",\"agent\":{\"type\":\"any\"},\"environment\":["
+                + "{\"key\":\"TOKEN\",\"credentialId\":\"secret-token\"},"
+                + "{\"key\":\"BOTH\",\"value\":\"x\",\"credentialId\":\"secret\"},"
+                + "{\"key\":\"NEITHER\"}"
+                + "],\"stages\":[{\"name\":\"Build\",\"type\":\"normal\",\"steps\":[{\"type\":\"echo\",\"message\":\"hi\"}]}]}}";
+
+        ValidationResult result = new DslValidator().validate(json);
+
+        assertFalse(result.isValid());
+        assertIssue(result, "pipeline.environment[1]", "MUTUALLY_EXCLUSIVE_FIELDS", "error");
+        assertIssue(result, "pipeline.environment[2].value", "REQUIRED", "error");
+    }
+
+    @Test
+    void whenSupportsOnlyBranchAndEnvironmentRules() {
+        String valid = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"when\",\"agent\":{\"type\":\"any\"},\"stages\":["
+                + "{\"name\":\"Main\",\"type\":\"normal\",\"when\":{\"type\":\"branch\",\"pattern\":\"main\"},\"steps\":[{\"type\":\"echo\",\"message\":\"main\"}]},"
+                + "{\"name\":\"Prod\",\"type\":\"normal\",\"when\":{\"type\":\"environment\",\"name\":\"TARGET\",\"value\":\"prod\"},\"steps\":[{\"type\":\"echo\",\"message\":\"prod\"}]}"
+                + "]}}";
+        String invalid = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"when-bad\",\"agent\":{\"type\":\"any\"},\"stages\":["
+                + "{\"name\":\"Bad\",\"type\":\"normal\",\"when\":{\"type\":\"expression\",\"script\":\"true\"},\"steps\":[{\"type\":\"echo\",\"message\":\"bad\"}]},"
+                + "{\"name\":\"Missing\",\"type\":\"normal\",\"when\":{\"type\":\"branch\"},\"steps\":[{\"type\":\"echo\",\"message\":\"bad\"}]}"
+                + "]}}";
+
+        ValidationResult validResult = new DslValidator().validate(valid);
+        ValidationResult invalidResult = new DslValidator().validate(invalid);
+
+        assertTrue(validResult.isValid(), validResult.getIssues().toString());
+        assertIssue(validResult, "pipeline.stages[0].when.pattern", "BEST_PRACTICE_WARNING", "warning");
+        assertFalse(invalidResult.isValid());
+        assertIssue(invalidResult, "pipeline.stages[0].when.type", "INVALID_ENUM", "error");
+        assertIssue(invalidResult, "pipeline.stages[1].when.pattern", "REQUIRED", "error");
+    }
+
+    @Test
+    void p1StepsReportMissingRequiredInvalidTypesAndUnknownFields() {
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"bad-p1\",\"agent\":{\"type\":\"any\"},\"stages\":[{\"name\":\"Build\",\"type\":\"normal\",\"steps\":["
+                + "{\"type\":\"npmBuild\",\"script\":\"\"},"
+                + "{\"type\":\"dockerBuild\",\"image\":\"demo\",\"extra\":\"bad\"},"
+                + "{\"type\":\"dockerPush\"},"
+                + "{\"type\":\"archiveArtifacts\",\"artifacts\":1},"
+                + "{\"type\":\"junitReport\"},"
+                + "{\"type\":\"manualApproval\",\"message\":\"ok\",\"timeoutMinutes\":0},"
+                + "{\"type\":\"k8sDeploy\",\"kubeConfigId\":\"kube\",\"namespace\":\"prod\",\"manifest\":\"k8s/deploy.yaml\",\"deployTarget\":\"production\"}"
+                + "]}]}}";
+
+        ValidationResult result = new DslValidator().validate(json);
+
+        assertFalse(result.isValid());
+        assertIssue(result, "pipeline.stages[0].steps[0].script", "REQUIRED", "error");
+        assertIssue(result, "pipeline.stages[0].steps[1].context", "REQUIRED", "error");
+        assertIssue(result, "pipeline.stages[0].steps[1].extra", "UNKNOWN_FIELD", "error");
+        assertIssue(result, "pipeline.stages[0].steps[2].image", "REQUIRED", "error");
+        assertIssue(result, "pipeline.stages[0].steps[3].artifacts", "INVALID_TYPE", "error");
+        assertIssue(result, "pipeline.stages[0].steps[4].testResults", "REQUIRED", "error");
+        assertIssue(result, "pipeline.stages[0].steps[5].timeoutMinutes", "INVALID_NUMBER", "error");
+        assertIssue(result, "pipeline.stages[0].steps[6].deployTarget", "INVALID_ENUM", "error");
+    }
+
+    @Test
+    void deploymentBusinessRulesWarnForRiskyKeywordsAndErrorOnlyForExplicitProdWithoutApproval() {
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"deploy\",\"agent\":{\"type\":\"any\"},\"stages\":["
+                + "{\"name\":\"Build\",\"type\":\"normal\",\"steps\":[{\"type\":\"dockerPush\",\"image\":\"registry.example.com/demo/app\",\"tag\":\"1.0.0\"}]},"
+                + "{\"name\":\"Deploy Production\",\"type\":\"normal\",\"steps\":[{\"type\":\"k8sDeploy\",\"kubeConfigId\":\"kube-prod\",\"namespace\":\"prod-app\",\"manifest\":\"k8s/deploy.yaml\",\"deployTarget\":\"staging\"}]},"
+                + "{\"name\":\"Deploy\",\"type\":\"normal\",\"steps\":[{\"type\":\"k8sDeploy\",\"kubeConfigId\":\"kube-prod\",\"namespace\":\"app\",\"manifest\":\"k8s/deploy.yaml\",\"deployTarget\":\"prod\"}]}"
+                + "]}}";
+
+        ValidationResult result = new DslValidator().validate(json);
+
+        assertFalse(result.isValid());
+        assertIssue(result, "pipeline.stages[0].steps[0]", "BEST_PRACTICE_WARNING", "warning");
+        assertIssue(result, "pipeline.stages[1].name", "BEST_PRACTICE_WARNING", "warning");
+        assertIssue(result, "pipeline.stages[1].steps[0].namespace", "BEST_PRACTICE_WARNING", "warning");
+        assertIssue(result, "pipeline.stages[2].steps[0]", "PROD_DEPLOY_REQUIRES_APPROVAL", "error");
     }
 
     private static void assertIssue(ValidationResult result, String path, String code, String severity) {

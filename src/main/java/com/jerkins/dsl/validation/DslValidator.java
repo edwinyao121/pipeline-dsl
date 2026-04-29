@@ -166,9 +166,6 @@ public final class DslValidator {
                 continue;
             }
             rejectUnknownFields(item, path, setOf("key", "value", "credentialId"), result);
-            if (item.has("credentialId")) {
-                result.addError(path + ".credentialId", "UNSUPPORTED_FEATURE", "credential environment is outside P0 scope.");
-            }
             if (requireText(item, "key", path + ".key", result)) {
                 String key = item.get("key").asText();
                 trackDuplicate(keys, key, path + ".key", result);
@@ -176,13 +173,23 @@ public final class DslValidator {
                     result.addError(path + ".key", "RESERVED_ENVIRONMENT_KEY", "environment key is reserved by Jenkins.");
                 }
             }
-            if (requireText(item, "value", path + ".value", result)) {
+            boolean hasValue = item.has("value") && !item.get("value").isNull();
+            boolean hasCredential = item.has("credentialId") && !item.get("credentialId").isNull();
+            if (hasValue && hasCredential) {
+                result.addError(path, "MUTUALLY_EXCLUSIVE_FIELDS", "environment item must use value or credentialId, not both.");
+            } else if (!hasValue && !hasCredential) {
+                result.addError(path + ".value", "REQUIRED", "value or credentialId is required.");
+            }
+            if (hasValue && requireText(item, "value", path + ".value", result)) {
                 String value = item.get("value").asText();
                 if (StringRules.hasGroovyInjectionRisk(value)) {
                     result.addError(path + ".value", "GROOVY_INJECTION_RISK", "environment value appears to contain Groovy/script structure.");
                 } else if (!StringRules.hasOnlyControlledVariableReferences(value)) {
                     result.addError(path + ".value", "INVALID_VARIABLE_REFERENCE", "environment value only allows controlled variable references.");
                 }
+            }
+            if (hasCredential) {
+                requireText(item, "credentialId", path + ".credentialId", result);
             }
         }
     }
@@ -222,15 +229,106 @@ public final class DslValidator {
             if (stage.has("agent")) {
                 result.addError(path + ".agent", "UNSUPPORTED_FEATURE", "stage-level agent is outside P0 scope.");
             }
-            if (stage.has("when")) {
-                result.addError(path + ".when", "UNSUPPORTED_FEATURE", "when is outside P0 scope.");
-            }
+            validateWhen(stage.get("when"), path + ".when", result);
             if (stage.has("parallelStages")) {
                 result.addError(path + ".parallelStages", "UNSUPPORTED_FEATURE", "parallel is outside P0 scope.");
             }
             validateSteps(stage.get("steps"), path + ".steps", result);
+            validateStageBusinessRules(stage, path, hasEarlierManualApproval(stages, i), hasEarlierDockerBuild(stages, i), result);
             validatePost(stage.get("post"), path + ".post", result);
         }
+    }
+
+    private void validateWhen(JsonNode when, String path, ValidationResult result) {
+        if (when == null || when.isNull()) {
+            return;
+        }
+        if (!when.isObject()) {
+            result.addError(path, "INVALID_TYPE", "when must be an object.");
+            return;
+        }
+        if (!requireText(when, "type", path + ".type", result)) {
+            return;
+        }
+        String type = when.get("type").asText();
+        if ("branch".equals(type)) {
+            rejectUnknownFields(when, path, setOf("type", "pattern"), result);
+            if (requireText(when, "pattern", path + ".pattern", result)) {
+                validateControlledText(when.get("pattern").asText(), path + ".pattern", result);
+                warnForBranchKeyword(when.get("pattern").asText(), path + ".pattern", result);
+            }
+        } else if ("environment".equals(type)) {
+            rejectUnknownFields(when, path, setOf("type", "name", "value"), result);
+            if (requireText(when, "name", path + ".name", result)) {
+                validateControlledText(when.get("name").asText(), path + ".name", result);
+            }
+            if (requireText(when, "value", path + ".value", result)) {
+                validateControlledText(when.get("value").asText(), path + ".value", result);
+            }
+        } else {
+            result.addError(path + ".type", "INVALID_ENUM", "when type must be branch or environment.");
+        }
+    }
+
+    private void validateStageBusinessRules(JsonNode stage, String path, boolean earlierManualApproval,
+            boolean earlierDockerBuild, ValidationResult result) {
+        boolean sameStageManualApproval = hasStepType(stage.path("steps"), "manualApproval");
+        boolean dockerBuildSeen = earlierDockerBuild;
+        JsonNode steps = stage.path("steps");
+        for (int i = 0; i < steps.size(); i++) {
+            JsonNode step = steps.get(i);
+            String stepPath = path + ".steps[" + i + "]";
+            String type = step.path("type").asText();
+            if ("checkoutCode".equals(type) && step.has("branch") && step.get("branch").isTextual()) {
+                warnForBranchKeyword(step.get("branch").asText(), stepPath + ".branch", result);
+            }
+            if ("dockerPush".equals(type) && !dockerBuildSeen) {
+                result.addWarning(stepPath, "BEST_PRACTICE_WARNING", "dockerPush appears before any dockerBuild step.");
+            }
+            if ("k8sDeploy".equals(type)) {
+                if (step.has("namespace") && step.get("namespace").isTextual()
+                        && isProductionLike(step.get("namespace").asText())) {
+                    result.addWarning(stepPath + ".namespace", "BEST_PRACTICE_WARNING",
+                            "production-like namespace should be reviewed before execution.");
+                }
+                if (step.has("deployTarget") && step.get("deployTarget").isTextual()
+                        && "prod".equals(step.get("deployTarget").asText())
+                        && !earlierManualApproval && !sameStageManualApproval) {
+                    result.addError(stepPath, "PROD_DEPLOY_REQUIRES_APPROVAL",
+                            "k8sDeploy with deployTarget=prod requires manualApproval before or in the same stage.");
+                }
+            }
+            if ("dockerBuild".equals(type)) {
+                dockerBuildSeen = true;
+            }
+        }
+    }
+
+    private boolean hasEarlierManualApproval(JsonNode stages, int currentIndex) {
+        for (int i = 0; i < currentIndex; i++) {
+            if (hasStepType(stages.path(i).path("steps"), "manualApproval")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasEarlierDockerBuild(JsonNode stages, int currentIndex) {
+        for (int i = 0; i < currentIndex; i++) {
+            if (hasStepType(stages.path(i).path("steps"), "dockerBuild")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasStepType(JsonNode steps, String type) {
+        for (JsonNode step : steps) {
+            if (type.equals(step.path("type").asText())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void validatePost(JsonNode post, String path, ValidationResult result) {
@@ -291,6 +389,26 @@ public final class DslValidator {
         fields.addAll(DslContract.P0_STEP_REQUIRED_FIELDS.get(type));
         fields.addAll(DslContract.P0_STEP_OPTIONAL_FIELDS.get(type));
         rejectUnknownFields(step, path, fields, result);
+    }
+
+    private void validateControlledText(String value, String path, ValidationResult result) {
+        if (StringRules.hasGroovyInjectionRisk(value)) {
+            result.addError(path, "GROOVY_INJECTION_RISK", "value appears to contain Groovy/script structure.");
+        } else if (!StringRules.hasOnlyControlledVariableReferences(value)) {
+            result.addError(path, "INVALID_VARIABLE_REFERENCE", "value only allows controlled variable references.");
+        }
+    }
+
+    private void warnForBranchKeyword(String value, String path, ValidationResult result) {
+        String normalized = value.toLowerCase();
+        if ("main".equals(normalized) || "master".equals(normalized) || normalized.startsWith("release")) {
+            result.addWarning(path, "BEST_PRACTICE_WARNING", "main/master/release branch should be reviewed before execution.");
+        }
+    }
+
+    private boolean isProductionLike(String value) {
+        String normalized = value.toLowerCase();
+        return normalized.contains("prod") || normalized.contains("production");
     }
 
     private boolean requireText(JsonNode object, String field, String path, ValidationResult result) {

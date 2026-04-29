@@ -13,13 +13,14 @@ public final class DslContract {
     public static final Set<String> P0_AGENT_TYPES = orderedSet("any", "label");
     public static final Set<String> P0_PARAMETER_TYPES = orderedSet("string", "choice", "boolean");
     public static final Set<String> P0_POST_CONDITIONS = orderedSet("success", "failure", "always");
-    public static final Set<String> P0_STEP_TYPES = orderedSet("echo", "shell", "bat", "checkoutCode", "mavenBuild");
+    public static final Set<String> P0_STEP_TYPES = orderedSet("echo", "shell", "bat", "checkoutCode", "mavenBuild",
+            "npmBuild", "dockerBuild", "dockerPush", "archiveArtifacts", "junitReport", "manualApproval", "k8sDeploy");
+    public static final Set<String> WHEN_TYPES = orderedSet("branch", "environment");
+    public static final Set<String> DEPLOY_TARGETS = orderedSet("dev", "test", "staging", "prod");
 
     public static final Set<String> P0_UNSUPPORTED_FEATURES = orderedSet(
             "agent none",
             "stage-level agent",
-            "credential environment",
-            "when",
             "parallel",
             "save",
             "run",
@@ -76,6 +77,9 @@ public final class DslContract {
         codes.put("RESERVED_ENVIRONMENT_KEY", "Environment key attempts to override a Jenkins reserved variable.");
         codes.put("GROOVY_INJECTION_RISK", "String appears to contain arbitrary Groovy/script structure.");
         codes.put("BEST_PRACTICE_WARNING", "Input is valid but may produce an unsafe or fragile pipeline.");
+        codes.put("MUTUALLY_EXCLUSIVE_FIELDS", "Fields cannot be used together.");
+        codes.put("INVALID_NUMBER", "Number value is outside the supported range.");
+        codes.put("PROD_DEPLOY_REQUIRES_APPROVAL", "Explicit production deployment requires manual approval.");
         return Collections.unmodifiableMap(codes);
     }
 
@@ -86,6 +90,13 @@ public final class DslContract {
         fields.put("bat", orderedSet("command"));
         fields.put("checkoutCode", orderedSet("repoUrl", "branch"));
         fields.put("mavenBuild", orderedSet("goals"));
+        fields.put("npmBuild", orderedSet("script"));
+        fields.put("dockerBuild", orderedSet("image", "context"));
+        fields.put("dockerPush", orderedSet("image"));
+        fields.put("archiveArtifacts", orderedSet("artifacts"));
+        fields.put("junitReport", orderedSet("testResults"));
+        fields.put("manualApproval", orderedSet("message"));
+        fields.put("k8sDeploy", orderedSet("kubeConfigId", "namespace", "manifest", "deployTarget"));
         return Collections.unmodifiableMap(fields);
     }
 
@@ -96,6 +107,13 @@ public final class DslContract {
         fields.put("bat", orderedSet());
         fields.put("checkoutCode", orderedSet("credentialId"));
         fields.put("mavenBuild", orderedSet("jdk", "maven", "skipTests"));
+        fields.put("npmBuild", orderedSet("packageManager", "install"));
+        fields.put("dockerBuild", orderedSet("dockerfile", "tag"));
+        fields.put("dockerPush", orderedSet("tag", "credentialId"));
+        fields.put("archiveArtifacts", orderedSet("fingerprint", "allowEmptyArchive"));
+        fields.put("junitReport", orderedSet("allowEmptyResults"));
+        fields.put("manualApproval", orderedSet("submitter", "timeoutMinutes"));
+        fields.put("k8sDeploy", orderedSet("clusterContext"));
         return Collections.unmodifiableMap(fields);
     }
 

@@ -101,6 +101,18 @@ class PipelineDslApiTest {
     }
 
     @Test
+    void previewSupportsPhase4JavaReleaseSampleEndToEnd() throws IOException {
+        PipelineDslApiResult result = new PipelineDslApi().preview(request(readResource("/dsl/samples/java-release-pipeline.json")), "application/json");
+        JsonNode body = json(result);
+
+        assertEquals(200, result.getStatusCode());
+        assertTrue(body.path("success").asBoolean());
+        assertTrue(body.path("valid").asBoolean(), body.path("errors").toString());
+        assertTrue(body.path("jenkinsfile").asText().contains("withCredentials([file(credentialsId: 'prod-kubeconfig', variable: 'KUBECONFIG')])"));
+        assertEquals(0, body.path("errors").size());
+    }
+
+    @Test
     void malformedRequestsReturnHttp400WithStableErrorBody() throws IOException {
         assertBadRequest(new PipelineDslApi().validate("", "application/json"), "request.body", "INVALID_REQUEST");
         assertBadRequest(new PipelineDslApi().validate("{", "application/json"), "request.body", "INVALID_JSON");
@@ -162,8 +174,9 @@ class PipelineDslApiTest {
     }
 
     @Test
-    void apiDocumentationDescribesPhase3Contract() throws IOException {
+    void apiDocumentationDescribesPhase3AndPhase4Contracts() throws IOException {
         String docs = readWorkspaceFile("docs/contracts/phase-3-api-rules.md");
+        String phase4 = readWorkspaceFile("docs/contracts/phase-4-p1-extension-rules.md");
 
         assertTrue(docs.contains("POST /api/pipeline-dsl/validate"));
         assertTrue(docs.contains("POST /api/pipeline-dsl/preview"));
@@ -173,6 +186,12 @@ class PipelineDslApiTest {
         assertTrue(docs.contains("20"));
         assertTrue(docs.contains("validate"));
         assertTrue(docs.contains("preview"));
+
+        assertTrue(phase4.contains("credentialId"));
+        assertTrue(phase4.contains("when"));
+        assertTrue(phase4.contains("dockerPush"));
+        assertTrue(phase4.contains("k8sDeploy"));
+        assertTrue(phase4.contains("PROD_DEPLOY_REQUIRES_APPROVAL"));
     }
 
     private static void assertBadRequest(PipelineDslApiResult result, String path, String code) throws IOException {

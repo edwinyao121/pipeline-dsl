@@ -22,17 +22,17 @@ class DslContractTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Test
-    void centralizedContractFreezesP0Scope() {
+    void centralizedContractFreezesPhase4Scope() {
         assertEquals("1.0", DslContract.VERSION);
         assertEquals(setOf("any", "label"), new HashSet<String>(DslContract.P0_AGENT_TYPES));
         assertEquals(setOf("string", "choice", "boolean"), new HashSet<String>(DslContract.P0_PARAMETER_TYPES));
         assertEquals(setOf("success", "failure", "always"), new HashSet<String>(DslContract.P0_POST_CONDITIONS));
-        assertEquals(setOf("echo", "shell", "bat", "checkoutCode", "mavenBuild"), new HashSet<String>(DslContract.P0_STEP_TYPES));
+        assertEquals(setOf("echo", "shell", "bat", "checkoutCode", "mavenBuild", "npmBuild",
+                "dockerBuild", "dockerPush", "archiveArtifacts", "junitReport", "manualApproval", "k8sDeploy"),
+                new HashSet<String>(DslContract.P0_STEP_TYPES));
 
         assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("agent none"));
         assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("stage-level agent"));
-        assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("credential environment"));
-        assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("when"));
         assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("parallel"));
         assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("save"));
         assertTrue(DslContract.P0_UNSUPPORTED_FEATURES.contains("run"));
@@ -41,13 +41,21 @@ class DslContractTest {
     }
 
     @Test
-    void stepFieldDefinitionsCoverEveryP0Step() {
+    void stepFieldDefinitionsCoverEveryPhase4Step() {
         assertEquals(DslContract.P0_STEP_TYPES, DslContract.P0_STEP_REQUIRED_FIELDS.keySet());
         assertEquals(setOf("message"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("echo")));
         assertEquals(setOf("command"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("shell")));
         assertEquals(setOf("command"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("bat")));
         assertEquals(setOf("repoUrl", "branch"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("checkoutCode")));
         assertEquals(setOf("goals"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("mavenBuild")));
+        assertEquals(setOf("script"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("npmBuild")));
+        assertEquals(setOf("image", "context"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("dockerBuild")));
+        assertEquals(setOf("image"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("dockerPush")));
+        assertEquals(setOf("artifacts"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("archiveArtifacts")));
+        assertEquals(setOf("testResults"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("junitReport")));
+        assertEquals(setOf("message"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("manualApproval")));
+        assertEquals(setOf("kubeConfigId", "namespace", "manifest", "deployTarget"),
+                new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("k8sDeploy")));
     }
 
     @Test
@@ -69,6 +77,7 @@ class DslContractTest {
     void legalSamplesStayInsideP0Scope() throws IOException {
         assertLegalP0Sample(readResourceJson("/dsl/samples/minimal-pipeline.json"));
         assertLegalP0Sample(readResourceJson("/dsl/samples/java-maven-pipeline.json"));
+        assertLegalP0Sample(readResourceJson("/dsl/samples/java-release-pipeline.json"));
     }
 
     @Test
@@ -115,8 +124,8 @@ class DslContractTest {
         String review = readWorkspaceFile("docs/contracts/phase-0-review-record.md");
 
         assertTrue(contract.contains("DSL 1.0"));
-        assertTrue(contract.contains("P0 支持范围"));
-        assertTrue(contract.contains("P0 暂不支持范围"));
+        assertTrue(contract.contains("当前支持范围"));
+        assertTrue(contract.contains("暂不支持范围"));
         assertTrue(contract.contains("字段路径"));
         assertTrue(contract.contains("warning 与 error"));
         assertTrue(contract.contains("字符串策略"));
@@ -138,18 +147,16 @@ class DslContractTest {
         for (JsonNode parameter : pipeline.path("parameters")) {
             assertTrue(DslContract.P0_PARAMETER_TYPES.contains(parameter.path("type").asText()));
         }
-        for (JsonNode environment : pipeline.path("environment")) {
-            assertTrue(environment.has("key"));
-            assertTrue(environment.has("value"));
-            assertFalse(environment.has("credentialId"));
-        }
-        for (JsonNode stage : pipeline.path("stages")) {
-            assertEquals("normal", stage.path("type").asText());
-            assertFalse(stage.has("agent"));
-            assertFalse(stage.has("when"));
-            assertFalse(stage.has("parallelStages"));
-            assertTrue(stage.path("steps").isArray());
-            assertTrue(stage.path("steps").size() > 0);
+            for (JsonNode environment : pipeline.path("environment")) {
+                assertTrue(environment.has("key"));
+                assertTrue(environment.has("value") || environment.has("credentialId"));
+            }
+            for (JsonNode stage : pipeline.path("stages")) {
+                assertEquals("normal", stage.path("type").asText());
+                assertFalse(stage.has("agent"));
+                assertFalse(stage.has("parallelStages"));
+                assertTrue(stage.path("steps").isArray());
+                assertTrue(stage.path("steps").size() > 0);
 
             for (JsonNode step : stage.path("steps")) {
                 assertTrue(DslContract.P0_STEP_TYPES.contains(step.path("type").asText()));
