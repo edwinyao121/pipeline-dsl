@@ -1,0 +1,62 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "Parameters 示例",
+    "agent": {
+      "type": "any"
+    },
+    "parameters": [
+      {
+        "type": "string",
+        "name": "BRANCH_NAME",
+        "defaultValue": "main",
+        "description": "代码分支名称"
+      },
+      {
+        "type": "string",
+        "name": "VERSION",
+        "defaultValue": "1.0.0",
+        "description": "版本号"
+      },
+      {
+        "type": "choice",
+        "name": "DEPLOY_ENV",
+        "choices": ["dev", "test", "staging", "prod"],
+        "description": "部署环境"
+      },
+      {
+        "type": "choice",
+        "name": "BUILD_TYPE",
+        "choices": ["debug", "release"],
+        "description": "构建类型"
+      },
+      {
+        "type": "boolean",
+        "name": "ENABLE_COVERAGE",
+        "defaultValue": true,
+        "description": "是否生成覆盖率报告"
+      },
+      {
+        "type": "boolean",
+        "name": "PUSH_IMAGE",
+        "defaultValue": false,
+        "description": "是否推送镜像"
+      }
+    ],
+    "environment": [],
+    "stages": [
+      {
+        "id": "echo",
+        "name": "参数展示",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "echo",
+            "message": "分支: ${params.BRANCH_NAME}, 环境: ${params.DEPLOY_ENV}"
+          }
+        ]
+      }
+    ],
+    "post": {}
+  }
+}

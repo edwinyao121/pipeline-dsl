@@ -1,0 +1,95 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "Parallel 并行执行示例",
+    "agent": {
+      "type": "label",
+      "label": "linux"
+    },
+    "parameters": [],
+    "environment": [],
+    "stages": [
+      {
+        "id": "checkout",
+        "name": "代码拉取",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "checkoutCode",
+            "repoUrl": "https://git.example.com/demo/project.git",
+            "branch": "main",
+            "credentialId": "git-token"
+          }
+        ]
+      },
+      {
+        "id": "parallel-test",
+        "name": "并行测试",
+        "type": "parallel",
+        "parallelStages": [
+          {
+            "id": "unit-test",
+            "name": "单元测试",
+            "type": "normal",
+            "steps": [
+              {
+                "type": "shell",
+                "command": "mvn test"
+              }
+            ]
+          },
+          {
+            "id": "sonar",
+            "name": "代码扫描",
+            "type": "normal",
+            "steps": [
+              {
+                "type": "shell",
+                "command": "mvn sonar:sonar"
+              }
+            ]
+          },
+          {
+            "id": "security-scan",
+            "name": "安全扫描",
+            "type": "normal",
+            "steps": [
+              {
+                "type": "shell",
+                "command": "mvn security:check"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "build",
+        "name": "构建打包",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "mavenBuild",
+            "jdk": "jdk17",
+            "maven": "maven3.9",
+            "goals": "clean package",
+            "skipTests": true
+          }
+        ]
+      }
+    ],
+    "post": {
+      "success": [
+        {
+          "type": "echo",
+          "message": "流水线执行成功"
+        }
+      ],
+      "failure": [
+        {
+          "type": "echo",
+          "message": "流水线执行失败"
+        }
+      ]
+    }
+  }
+}

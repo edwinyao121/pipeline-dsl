@@ -1,0 +1,25 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "最小示例",
+    "agent": {
+      "type": "any"
+    },
+    "parameters": [],
+    "environment": [],
+    "stages": [
+      {
+        "id": "build",
+        "name": "构建",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "echo",
+            "message": "Hello World"
+          }
+        ]
+      }
+    ],
+    "post": {}
+  }
+}

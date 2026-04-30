@@ -1,0 +1,26 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "Agent Label 示例",
+    "agent": {
+      "type": "label",
+      "label": "linux && docker"
+    },
+    "parameters": [],
+    "environment": [],
+    "stages": [
+      {
+        "id": "check",
+        "name": "环境检查",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "shell",
+            "command": "docker version"
+          }
+        ]
+      }
+    ],
+    "post": {}
+  }
+}

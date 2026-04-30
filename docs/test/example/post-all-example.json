@@ -1,0 +1,44 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "Post 所有条件示例",
+    "agent": {
+      "type": "any"
+    },
+    "parameters": [],
+    "environment": [],
+    "stages": [
+      {
+        "id": "build",
+        "name": "构建",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "shell",
+            "command": "echo 'Building...'"
+          }
+        ]
+      }
+    ],
+    "post": {
+      "success": [
+        {
+          "type": "echo",
+          "message": "✅ 流水线执行成功"
+        }
+      ],
+      "failure": [
+        {
+          "type": "echo",
+          "message": "❌ 流水线执行失败"
+        }
+      ],
+      "always": [
+        {
+          "type": "echo",
+          "message": "📋 无论成功失败都会执行"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "When Branch 示例",
+    "agent": {
+      "type": "any"
+    },
+    "parameters": [
+      {
+        "type": "string",
+        "name": "BRANCH",
+        "defaultValue": "main"
+      }
+    ],
+    "environment": [],
+    "stages": [
+      {
+        "id": "build",
+        "name": "构建",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "shell",
+            "command": "echo 'Building...'"
+          }
+        ]
+      },
+      {
+        "id": "deploy-main",
+        "name": "部署主分支",
+        "type": "normal",
+        "when": {
+          "type": "branch",
+          "value": "main"
+        },
+        "steps": [
+          {
+            "type": "echo",
+            "message": "部署到生产环境"
+          }
+        ]
+      },
+      {
+        "id": "deploy-feature",
+        "name": "部署特性分支",
+        "type": "normal",
+        "when": {
+          "type": "branch",
+          "value": "feature/*"
+        },
+        "steps": [
+          {
+            "type": "echo",
+            "message": "部署到测试环境"
+          }
+        ]
+      }
+    ],
+    "post": {}
+  }
+}

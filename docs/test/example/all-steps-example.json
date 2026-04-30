@@ -1,0 +1,178 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "所有 Step 示例",
+    "agent": {
+      "type": "label",
+      "label": "linux"
+    },
+    "parameters": [
+      {
+        "type": "string",
+        "name": "BRANCH",
+        "defaultValue": "main"
+      }
+    ],
+    "environment": [],
+    "stages": [
+      {
+        "id": "echo-step",
+        "name": "Echo Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "echo",
+            "message": "这是一个 echo 示例"
+          }
+        ]
+      },
+      {
+        "id": "shell-step",
+        "name": "Shell Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "shell",
+            "command": "echo 'Hello Shell'"
+          }
+        ]
+      },
+      {
+        "id": "bat-step",
+        "name": "Bat Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "bat",
+            "command": "echo Hello Windows"
+          }
+        ]
+      },
+      {
+        "id": "checkout-step",
+        "name": "Checkout Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "checkoutCode",
+            "repoUrl": "https://git.example.com/project/repo.git",
+            "branch": "${params.BRANCH}",
+            "credentialId": "git-credential"
+          }
+        ]
+      },
+      {
+        "id": "maven-step",
+        "name": "Maven Build Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "mavenBuild",
+            "jdk": "jdk17",
+            "maven": "maven3.9",
+            "goals": "clean package",
+            "skipTests": false
+          }
+        ]
+      },
+      {
+        "id": "npm-step",
+        "name": "NPM Build Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "npmBuild",
+            "nodejs": "nodejs18",
+            "installCommand": "npm install",
+            "buildCommand": "npm run build"
+          }
+        ]
+      },
+      {
+        "id": "docker-build-step",
+        "name": "Docker Build Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "dockerBuild",
+            "imageName": "my-app",
+            "tag": "v1.0.0",
+            "dockerfile": "Dockerfile",
+            "context": "."
+          }
+        ]
+      },
+      {
+        "id": "docker-push-step",
+        "name": "Docker Push Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "dockerPush",
+            "imageName": "my-app",
+            "tag": "v1.0.0",
+            "registry": "harbor.example.com"
+          }
+        ]
+      },
+      {
+        "id": "archive-step",
+        "name": "Archive Artifacts Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "shell",
+            "command": "mvn package -DskipTests"
+          },
+          {
+            "type": "archiveArtifacts",
+            "artifacts": "target/*.jar",
+            "allowEmptyArchive": false
+          }
+        ]
+      },
+      {
+        "id": "junit-step",
+        "name": "JUnit Report Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "shell",
+            "command": "mvn test"
+          },
+          {
+            "type": "junitReport",
+            "reportPath": "target/surefire-reports/*.xml"
+          }
+        ]
+      },
+      {
+        "id": "manual-approval-step",
+        "name": "Manual Approval Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "manualApproval",
+            "message": "是否批准发布到生产环境？",
+            "submitter": "admin,release-manager"
+          }
+        ]
+      },
+      {
+        "id": "k8s-deploy-step",
+        "name": "K8s Deploy Step",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "k8sDeploy",
+            "kubeConfigId": "prod-kubeconfig",
+            "deployTarget": "prod",
+            "namespace": "production",
+            "manifestPath": "k8s/deployment.yaml"
+          }
+        ]
+      }
+    ],
+    "post": {}
+  }
+}

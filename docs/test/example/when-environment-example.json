@@ -1,0 +1,69 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "When Environment 示例",
+    "agent": {
+      "type": "any"
+    },
+    "parameters": [
+      {
+        "type": "choice",
+        "name": "DEPLOY_ENV",
+        "choices": ["dev", "test", "prod"],
+        "description": "部署环境"
+      }
+    ],
+    "environment": [],
+    "stages": [
+      {
+        "id": "deploy-dev",
+        "name": "部署开发环境",
+        "type": "normal",
+        "when": {
+          "type": "environment",
+          "name": "DEPLOY_ENV",
+          "value": "dev"
+        },
+        "steps": [
+          {
+            "type": "echo",
+            "message": "部署到开发环境"
+          }
+        ]
+      },
+      {
+        "id": "deploy-test",
+        "name": "部署测试环境",
+        "type": "normal",
+        "when": {
+          "type": "environment",
+          "name": "DEPLOY_ENV",
+          "value": "test"
+        },
+        "steps": [
+          {
+            "type": "echo",
+            "message": "部署到测试环境"
+          }
+        ]
+      },
+      {
+        "id": "deploy-prod",
+        "name": "部署生产环境",
+        "type": "normal",
+        "when": {
+          "type": "environment",
+          "name": "DEPLOY_ENV",
+          "value": "prod"
+        },
+        "steps": [
+          {
+            "type": "echo",
+            "message": "部署到生产环境"
+          }
+        ]
+      }
+    ],
+    "post": {}
+  }
+}

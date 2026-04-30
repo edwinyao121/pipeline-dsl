@@ -1,0 +1,114 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "Java 应用构建发布",
+    "agent": {
+      "type": "label",
+      "label": "linux && docker"
+    },
+    "parameters": [
+      {
+        "type": "string",
+        "name": "BRANCH",
+        "defaultValue": "main",
+        "description": "代码分支"
+      },
+      {
+        "type": "choice",
+        "name": "DEPLOY_ENV",
+        "choices": ["dev", "test", "prod"],
+        "description": "部署环境"
+      }
+    ],
+    "environment": [
+      {
+        "key": "APP_NAME",
+        "value": "demo-app"
+      },
+      {
+        "key": "REGISTRY",
+        "value": "harbor.example.com"
+      },
+      {
+        "key": "DOCKER_CREDENTIAL",
+        "type": "credential",
+        "credentialId": "docker-login-token"
+      }
+    ],
+    "stages": [
+      {
+        "id": "checkout",
+        "name": "代码拉取",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "checkoutCode",
+            "repoUrl": "https://git.example.com/demo/demo-app.git",
+            "branch": "${params.BRANCH}",
+            "credentialId": "git-token"
+          }
+        ]
+      },
+      {
+        "id": "build",
+        "name": "应用构建",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "mavenBuild",
+            "jdk": "jdk17",
+            "maven": "maven3.8",
+            "goals": "clean package",
+            "skipTests": true
+          }
+        ]
+      },
+      {
+        "id": "docker",
+        "name": "镜像构建",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "dockerBuild",
+            "imageName": "demo-app",
+            "tag": "${BUILD_NUMBER}",
+            "dockerfile": "Dockerfile",
+            "context": "."
+          }
+        ]
+      },
+      {
+        "id": "deploy",
+        "name": "部署测试环境",
+        "type": "normal",
+        "when": {
+          "type": "environment",
+          "name": "DEPLOY_ENV",
+          "value": "test"
+        },
+        "steps": [
+          {
+            "type": "k8sDeploy",
+            "kubeConfigId": "test-kubeconfig",
+            "namespace": "default",
+            "manifestPath": "deploy/test.yaml"
+          }
+        ]
+      }
+    ],
+    "post": {
+      "success": [
+        {
+          "type": "echo",
+          "message": "流水线执行成功"
+        }
+      ],
+      "failure": [
+        {
+          "type": "echo",
+          "message": "流水线执行失败"
+        }
+      ]
+    }
+  }
+}

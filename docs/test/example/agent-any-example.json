@@ -1,0 +1,25 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "Agent Any 示例",
+    "agent": {
+      "type": "any"
+    },
+    "parameters": [],
+    "environment": [],
+    "stages": [
+      {
+        "id": "hello",
+        "name": "Hello World",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "echo",
+            "message": "Hello World"
+          }
+        ]
+      }
+    ],
+    "post": {}
+  }
+}

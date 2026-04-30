@@ -1,0 +1,111 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "简单 Java 构建示例",
+    "agent": {
+      "type": "label",
+      "label": "linux && docker"
+    },
+    "parameters": [
+      {
+        "type": "string",
+        "name": "BRANCH",
+        "defaultValue": "main",
+        "description": "代码分支"
+      },
+      {
+        "type": "choice",
+        "name": "DEPLOY_ENV",
+        "choices": ["dev", "test", "prod"],
+        "description": "部署环境"
+      },
+      {
+        "type": "boolean",
+        "name": "SKIP_TEST",
+        "defaultValue": false,
+        "description": "是否跳过测试"
+      }
+    ],
+    "environment": [
+      {
+        "key": "APP_NAME",
+        "value": "demo-app"
+      },
+      {
+        "key": "REGISTRY",
+        "value": "harbor.example.com"
+      }
+    ],
+    "stages": [
+      {
+        "id": "checkout",
+        "name": "代码拉取",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "checkoutCode",
+            "repoUrl": "https://git.example.com/demo/demo-app.git",
+            "branch": "${params.BRANCH}",
+            "credentialId": "git-token"
+          }
+        ]
+      },
+      {
+        "id": "build",
+        "name": "应用构建",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "mavenBuild",
+            "jdk": "jdk17",
+            "maven": "maven3.8",
+            "goals": "clean package",
+            "skipTests": true
+          }
+        ]
+      },
+      {
+        "id": "test",
+        "name": "单元测试",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "shell",
+            "command": "mvn test"
+          }
+        ]
+      },
+      {
+        "id": "package",
+        "name": "打包部署包",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "shell",
+            "command": "tar -czf target/app.tar.gz -C target/classes ."
+          }
+        ]
+      }
+    ],
+    "post": {
+      "success": [
+        {
+          "type": "echo",
+          "message": "流水线执行成功"
+        }
+      ],
+      "failure": [
+        {
+          "type": "echo",
+          "message": "流水线执行失败"
+        }
+      ],
+      "always": [
+        {
+          "type": "echo",
+          "message": "清理资源"
+        }
+      ]
+    }
+  }
+}

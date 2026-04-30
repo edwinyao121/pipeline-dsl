@@ -1,0 +1,52 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "Environment 示例",
+    "agent": {
+      "type": "any"
+    },
+    "parameters": [],
+    "environment": [
+      {
+        "key": "APP_NAME",
+        "value": "my-app"
+      },
+      {
+        "key": "APP_VERSION",
+        "value": "1.0.0"
+      },
+      {
+        "key": "REGISTRY_URL",
+        "value": "harbor.example.com"
+      },
+      {
+        "key": "GIT_CREDENTIAL",
+        "type": "credential",
+        "credentialId": "git-secret"
+      },
+      {
+        "key": "NEXUS_CREDENTIAL",
+        "type": "credential",
+        "credentialId": "nexus-auth"
+      }
+    ],
+    "stages": [
+      {
+        "id": "show",
+        "name": "显示环境变量",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "echo",
+            "message": "应用名称: ${APP_NAME}"
+          },
+          {
+            "type": "shell",
+            "command": "echo $REGISTRY_URL"
+          }
+        ]
+      }
+    ],
+    "post": {}
+  }
+}
