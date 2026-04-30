@@ -60,7 +60,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["any", "label"]
+          "enum": ["any", "label", "none"]
         },
         "label": {
           "type": "string",
@@ -144,8 +144,22 @@
     },
     "environment": {
       "type": "object",
-      "required": ["key", "value"],
+      "required": ["key"],
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": ["value"],
+          "not": {
+            "required": ["credentialId"]
+          }
+        },
+        {
+          "required": ["credentialId"],
+          "not": {
+            "required": ["value"]
+          }
+        }
+      ],
       "properties": {
         "key": {
           "type": "string",
@@ -153,12 +167,16 @@
         },
         "value": {
           "type": "string"
+        },
+        "credentialId": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
     "stage": {
       "type": "object",
-      "required": ["name", "type", "steps"],
+      "required": ["name", "type"],
       "additionalProperties": false,
       "properties": {
         "id": {
@@ -170,7 +188,13 @@
           "minLength": 1
         },
         "type": {
-          "const": "normal"
+          "enum": ["normal", "parallel"]
+        },
+        "agent": {
+          "$ref": "#/definitions/agent"
+        },
+        "when": {
+          "$ref": "#/definitions/when"
         },
         "steps": {
           "type": "array",
@@ -179,11 +203,54 @@
             "$ref": "#/definitions/step"
           }
         },
+        "parallelStages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/stage"
+          }
+        },
         "post": {
           "$ref": "#/definitions/post",
           "default": {}
         }
       }
+    },
+    "when": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "pattern"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "branch"
+            },
+            "pattern": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "name", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "environment"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
     },
     "post": {
       "type": "object",
@@ -298,6 +365,167 @@
             "skipTests": {
               "type": "boolean",
               "default": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "script"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "npmBuild"
+            },
+            "script": {
+              "type": "string",
+              "minLength": 1
+            },
+            "packageManager": {
+              "type": "string",
+              "minLength": 1
+            },
+            "install": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "image", "context"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "dockerBuild"
+            },
+            "image": {
+              "type": "string",
+              "minLength": 1
+            },
+            "context": {
+              "type": "string",
+              "minLength": 1
+            },
+            "dockerfile": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "image"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "dockerPush"
+            },
+            "image": {
+              "type": "string",
+              "minLength": 1
+            },
+            "tag": {
+              "type": "string",
+              "minLength": 1
+            },
+            "credentialId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "artifacts"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "archiveArtifacts"
+            },
+            "artifacts": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fingerprint": {
+              "type": "boolean",
+              "default": false
+            },
+            "allowEmptyArchive": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "testResults"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "junitReport"
+            },
+            "testResults": {
+              "type": "string",
+              "minLength": 1
+            },
+            "allowEmptyResults": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "message"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "manualApproval"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            },
+            "submitter": {
+              "type": "string",
+              "minLength": 1
+            },
+            "timeoutMinutes": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "kubeConfigId", "namespace", "manifest", "deployTarget"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "k8sDeploy"
+            },
+            "kubeConfigId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "namespace": {
+              "type": "string",
+              "minLength": 1
+            },
+            "manifest": {
+              "type": "string",
+              "minLength": 1
+            },
+            "deployTarget": {
+              "enum": ["dev", "test", "staging", "prod"]
+            },
+            "clusterContext": {
+              "type": "string",
+              "minLength": 1
             }
           }
         }

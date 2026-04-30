@@ -64,7 +64,7 @@ public final class DslParser {
     private List<EnvironmentModel> environment(JsonNode environment) {
         List<EnvironmentModel> models = new ArrayList<EnvironmentModel>();
         for (JsonNode item : environment) {
-            models.add(new EnvironmentModel(text(item.path("key")), text(item.path("value"))));
+            models.add(new EnvironmentModel(text(item.path("key")), text(item.path("value")), text(item.path("credentialId"))));
         }
         return models;
     }
@@ -72,10 +72,32 @@ public final class DslParser {
     private List<StageModel> stages(JsonNode stages) {
         List<StageModel> models = new ArrayList<StageModel>();
         for (JsonNode stage : stages) {
-            models.add(new StageModel(text(stage.path("name")), text(stage.path("type")),
-                    steps(stage.path("steps")), post(stage.path("post"))));
+            models.add(stage(stage));
         }
         return models;
+    }
+
+    private StageModel stage(JsonNode stage) {
+        List<StepModel> steps = "parallel".equals(text(stage.path("type")))
+                ? new ArrayList<StepModel>() : steps(stage.path("steps"));
+        return new StageModel(text(stage.path("name")), text(stage.path("type")),
+                agent(stage.path("agent")), when(stage.path("when")), steps,
+                stages(stage.path("parallelStages")), post(stage.path("post")));
+    }
+
+    private AgentModel agent(JsonNode agent) {
+        if (agent == null || agent.isMissingNode() || agent.isNull()) {
+            return null;
+        }
+        return new AgentModel(text(agent.path("type")), text(agent.path("label")));
+    }
+
+    private WhenModel when(JsonNode when) {
+        if (when == null || when.isMissingNode() || when.isNull()) {
+            return null;
+        }
+        return new WhenModel(text(when.path("type")), text(when.path("pattern")),
+                text(when.path("name")), text(when.path("value")));
     }
 
     private List<StepModel> steps(JsonNode steps) {

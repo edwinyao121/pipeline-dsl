@@ -1,0 +1,142 @@
+{
+  "version": "1.0",
+  "pipeline": {
+    "name": "java-release-pipeline",
+    "agent": {
+      "type": "label",
+      "label": "linux && docker"
+    },
+    "parameters": [
+      {
+        "type": "string",
+        "name": "VERSION",
+        "defaultValue": "1.0.0",
+        "description": "Release version"
+      }
+    ],
+    "environment": [
+      {
+        "key": "APP_NAME",
+        "value": "demo-app"
+      },
+      {
+        "key": "DOCKER_TOKEN",
+        "credentialId": "docker-token"
+      }
+    ],
+    "stages": [
+      {
+        "id": "checkout",
+        "name": "Checkout",
+        "type": "normal",
+        "when": {
+          "type": "branch",
+          "pattern": "main"
+        },
+        "steps": [
+          {
+            "type": "checkoutCode",
+            "repoUrl": "https://git.example.com/demo/demo-app.git",
+            "branch": "main",
+            "credentialId": "git-token"
+          }
+        ]
+      },
+      {
+        "id": "build",
+        "name": "Build",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "mavenBuild",
+            "jdk": "jdk17",
+            "maven": "maven3.8",
+            "goals": "clean package",
+            "skipTests": false
+          },
+          {
+            "type": "npmBuild",
+            "script": "build",
+            "install": true
+          },
+          {
+            "type": "junitReport",
+            "testResults": "target/surefire-reports/*.xml",
+            "allowEmptyResults": false
+          },
+          {
+            "type": "archiveArtifacts",
+            "artifacts": "target/*.jar",
+            "fingerprint": true
+          }
+        ]
+      },
+      {
+        "id": "image",
+        "name": "Image",
+        "type": "normal",
+        "steps": [
+          {
+            "type": "dockerBuild",
+            "image": "registry.example.com/demo/demo-app",
+            "tag": "${params.VERSION}",
+            "dockerfile": "Dockerfile",
+            "context": "."
+          },
+          {
+            "type": "dockerPush",
+            "image": "registry.example.com/demo/demo-app",
+            "tag": "${params.VERSION}",
+            "credentialId": "docker-token"
+          }
+        ]
+      },
+      {
+        "id": "deploy",
+        "name": "Deploy Production",
+        "type": "normal",
+        "when": {
+          "type": "environment",
+          "name": "DEPLOY_TARGET",
+          "value": "prod"
+        },
+        "steps": [
+          {
+            "type": "manualApproval",
+            "message": "Approve production deploy?",
+            "submitter": "ops-team",
+            "timeoutMinutes": 30
+          },
+          {
+            "type": "k8sDeploy",
+            "kubeConfigId": "prod-kubeconfig",
+            "namespace": "demo-prod",
+            "manifest": "k8s/deployment.yaml",
+            "deployTarget": "prod",
+            "clusterContext": "prod-cluster"
+          }
+        ]
+      }
+    ],
+    "post": {
+      "success": [
+        {
+          "type": "echo",
+          "message": "release success"
+        }
+      ],
+      "failure": [
+        {
+          "type": "echo",
+          "message": "release failed"
+        }
+      ],
+      "always": [
+        {
+          "type": "echo",
+          "message": "release finished"
+        }
+      ]
+    }
+  }
+}

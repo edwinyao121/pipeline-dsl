@@ -24,6 +24,7 @@
 | `pipeline.stages` | 必填，必须为非空数组 | `REQUIRED`, `INVALID_TYPE`, `EMPTY_ARRAY` |
 | `stage.name` | 必填，非空字符串 | `REQUIRED`, `INVALID_TYPE` |
 | `stage.type` | 必填，必须为 `normal` | `REQUIRED`, `INVALID_ENUM` |
+| `stage.when` | 可选，只允许 `branch` 或 `environment` | `INVALID_TYPE`, `INVALID_ENUM`, `REQUIRED` |
 | `stage.steps` | 必填，必须为非空数组 | `REQUIRED`, `INVALID_TYPE`, `EMPTY_ARRAY` |
 | `post` | 只允许 `success`、`failure`、`always` | `INVALID_TYPE`, `INVALID_ENUM` |
 
@@ -38,6 +39,13 @@
 | `bat` | `command` | 阻断危险命令片段 |
 | `checkoutCode` | `repoUrl`, `branch` | 只允许普通字符串或受控变量引用 |
 | `mavenBuild` | `goals` | 只允许普通字符串或受控变量引用 |
+| `npmBuild` | `script` | 只允许普通字符串或受控变量引用 |
+| `dockerBuild` | `image`, `context` | 可选 `dockerfile`, `tag` |
+| `dockerPush` | `image` | `dockerPush` 前未出现 `dockerBuild` 时 warning |
+| `archiveArtifacts` | `artifacts` | `fingerprint`, `allowEmptyArchive` 必须为 boolean |
+| `junitReport` | `testResults` | `allowEmptyResults` 必须为 boolean |
+| `manualApproval` | `message` | `timeoutMinutes` 必须为正整数 |
+| `k8sDeploy` | `kubeConfigId`, `namespace`, `manifest`, `deployTarget` | `deployTarget` 必须为 `dev/test/staging/prod` |
 
 未知 step 一律返回 `UNKNOWN_STEP` error。
 
@@ -49,6 +57,8 @@
 | `pipeline.parameters[].name` | 参数名称不可重复 | `DUPLICATE_NAME` |
 | `pipeline.environment[].key` | 环境变量 key 不可重复 | `DUPLICATE_NAME` |
 | `choice.choices` | choice 参数必须至少有一个选项 | `EMPTY_ARRAY` |
+| `environment[]` | `value` 与 `credentialId` 只能二选一 | `MUTUALLY_EXCLUSIVE_FIELDS` |
+| `k8sDeploy` | 显式 `deployTarget=prod` 必须有前置或同阶段 `manualApproval` | `PROD_DEPLOY_REQUIRES_APPROVAL` |
 
 ## 安全校验
 
@@ -76,6 +86,9 @@
 | `DANGEROUS_COMMAND` | error | 命令包含阻断级风险片段 |
 | `RESERVED_ENVIRONMENT_KEY` | error | 覆盖 Jenkins 保留环境变量 |
 | `GROOVY_INJECTION_RISK` | error | 疑似任意 Groovy 注入 |
+| `MUTUALLY_EXCLUSIVE_FIELDS` | error | 互斥字段同时出现 |
+| `INVALID_NUMBER` | error | 数字超出允许范围 |
+| `PROD_DEPLOY_REQUIRES_APPROVAL` | error | 显式生产部署缺少人工审批 |
 | `BEST_PRACTICE_WARNING` | warning | 可继续 preview，但应人工确认 |
 
-Phase 1 当前 warning 边界为生产环境语义 stage 名称，例如 `Deploy Production`。
+Phase 4 warning 边界包括生产环境语义 stage/namespace、`main/master/release*` 分支以及 `dockerPush` 前未出现 `dockerBuild`。
