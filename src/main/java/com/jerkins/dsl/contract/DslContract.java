@@ -73,6 +73,7 @@ public final class DslContract {
         codes.put("DUPLICATE_NAME", "Name must be unique within its sibling collection.");
         codes.put("EMPTY_ARRAY", "Array must contain at least one item.");
         codes.put("INVALID_VARIABLE_REFERENCE", "Variable reference is outside the controlled expression format.");
+        codes.put("INVALID_VARIABLE_NAME", "Variable name is outside the supported environment variable format.");
         codes.put("DANGEROUS_COMMAND", "Shell or bat command contains a high-risk command fragment.");
         codes.put("RESERVED_ENVIRONMENT_KEY", "Environment key attempts to override a Jenkins reserved variable.");
         codes.put("GROOVY_INJECTION_RISK", "String appears to contain arbitrary Groovy/script structure.");
@@ -103,7 +104,7 @@ public final class DslContract {
     private static Map<String, Set<String>> stepOptionalFields() {
         Map<String, Set<String>> fields = new LinkedHashMap<String, Set<String>>();
         fields.put("echo", orderedSet());
-        fields.put("shell", orderedSet());
+        fields.put("shell", orderedSet("outputVariable"));
         fields.put("bat", orderedSet());
         fields.put("checkoutCode", orderedSet("credentialId"));
         fields.put("mavenBuild", orderedSet("jdk", "maven", "skipTests"));

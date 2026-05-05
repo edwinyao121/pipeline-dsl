@@ -303,6 +303,10 @@
             "command": {
               "type": "string",
               "minLength": 1
+            },
+            "outputVariable": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
             }
           }
         },

@@ -109,7 +109,7 @@ Phase 5 支持一层 `parallel`、stage-level agent、保存 DSL、读取后重�
 | Step | 必填字段 | 可选字段 | 说明 |
 |---|---|---|---|
 | `echo` | `message` | 无 | 输出文本 |
-| `shell` | `command` | 无 | 生成 `sh`，需要安全校验 |
+| `shell` | `command` | `outputVariable` | 生成 `sh`；可用 `outputVariable` 捕获 stdout 到 `env.X` |
 | `bat` | `command` | 无 | 生成 `bat`，需要安全校验 |
 | `checkoutCode` | `repoUrl`, `branch` | `credentialId` | Git checkout 白名单 step |
 | `mavenBuild` | `goals` | `jdk`, `maven`, `skipTests` | Maven 构建白名单 step |

@@ -77,8 +77,8 @@ public final class DslValidator {
         requireText(pipeline, "name", "pipeline.name", result);
         validateAgent(pipeline.get("agent"), "pipeline.agent", result);
         validateParameters(pipeline.get("parameters"), result);
-        validateEnvironment(pipeline.get("environment"), result);
-        validateStages(pipeline.get("stages"), pipeline.path("agent").path("type").asText(), result);
+        Set<String> environmentKeys = validateEnvironment(pipeline.get("environment"), result);
+        validateStages(pipeline.get("stages"), pipeline.path("agent").path("type").asText(), environmentKeys, result);
         validatePost(pipeline.get("post"), "pipeline.post", result);
     }
 
@@ -149,15 +149,15 @@ public final class DslValidator {
         }
     }
 
-    private void validateEnvironment(JsonNode environment, ValidationResult result) {
+    private Set<String> validateEnvironment(JsonNode environment, ValidationResult result) {
+        Set<String> keys = new HashSet<String>();
         if (environment == null || environment.isNull()) {
-            return;
+            return keys;
         }
         if (!environment.isArray()) {
             result.addError("pipeline.environment", "INVALID_TYPE", "environment must be an array.");
-            return;
+            return keys;
         }
-        Set<String> keys = new HashSet<String>();
         for (int i = 0; i < environment.size(); i++) {
             JsonNode item = environment.get(i);
             String path = "pipeline.environment[" + i + "]";
@@ -192,9 +192,10 @@ public final class DslValidator {
                 requireText(item, "credentialId", path + ".credentialId", result);
             }
         }
+        return keys;
     }
 
-    private void validateStages(JsonNode stages, String pipelineAgentType, ValidationResult result) {
+    private void validateStages(JsonNode stages, String pipelineAgentType, Set<String> environmentKeys, ValidationResult result) {
         if (stages == null || stages.isNull()) {
             result.addError("pipeline.stages", "REQUIRED", "stages is required.");
             return;
@@ -208,6 +209,7 @@ public final class DslValidator {
             return;
         }
         Set<String> names = new HashSet<String>();
+        Set<String> outputVariables = new HashSet<String>();
         for (int i = 0; i < stages.size(); i++) {
             JsonNode stage = stages.get(i);
             String path = "pipeline.stages[" + i + "]";
@@ -215,13 +217,14 @@ public final class DslValidator {
                 result.addError(path, "INVALID_TYPE", "stage must be an object.");
                 continue;
             }
-            validateStage(stage, path, names, pipelineAgentType, false,
+            validateStage(stage, path, names, pipelineAgentType, false, environmentKeys, outputVariables,
                     hasEarlierManualApproval(stages, i), hasEarlierDockerBuild(stages, i), result);
         }
     }
 
     private void validateStage(JsonNode stage, String path, Set<String> siblingNames, String pipelineAgentType,
-            boolean insideParallel, boolean earlierManualApproval, boolean earlierDockerBuild, ValidationResult result) {
+            boolean insideParallel, Set<String> environmentKeys, Set<String> outputVariables,
+            boolean earlierManualApproval, boolean earlierDockerBuild, ValidationResult result) {
         rejectUnknownFields(stage, path, setOf("id", "name", "type", "steps", "post", "agent", "when", "parallelStages"), result);
         if (requireText(stage, "name", path + ".name", result)) {
             String name = stage.get("name").asText();
@@ -247,7 +250,8 @@ public final class DslValidator {
         }
         validateWhen(stage.get("when"), path + ".when", result);
         if ("parallel".equals(type)) {
-            validateParallelStage(stage, path, pipelineAgentType, earlierManualApproval, earlierDockerBuild, result);
+            validateParallelStage(stage, path, pipelineAgentType, earlierManualApproval, earlierDockerBuild,
+                    environmentKeys, outputVariables, result);
             validatePost(stage.get("post"), path + ".post", result);
             return;
         }
@@ -259,12 +263,14 @@ public final class DslValidator {
                     "stage-level agent is required when pipeline agent is none.");
         }
         validateSteps(stage.get("steps"), path + ".steps", result);
+        validateOutputVariables(stage.path("steps"), path + ".steps", environmentKeys, outputVariables, result);
         validateStageBusinessRules(stage, path, earlierManualApproval, earlierDockerBuild, result);
         validatePost(stage.get("post"), path + ".post", result);
     }
 
     private void validateParallelStage(JsonNode stage, String path, String pipelineAgentType,
-            boolean earlierManualApproval, boolean earlierDockerBuild, ValidationResult result) {
+            boolean earlierManualApproval, boolean earlierDockerBuild, Set<String> environmentKeys,
+            Set<String> outputVariables, ValidationResult result) {
         if (stage.has("steps")) {
             result.addError(path + ".steps", "INVALID_TYPE", "parallel stage must use parallelStages instead of steps.");
         }
@@ -289,7 +295,7 @@ public final class DslValidator {
                 result.addError(childPath, "INVALID_TYPE", "parallel child stage must be an object.");
                 continue;
             }
-            validateStage(child, childPath, names, pipelineAgentType, true,
+            validateStage(child, childPath, names, pipelineAgentType, true, environmentKeys, outputVariables,
                     earlierManualApproval, earlierDockerBuild, result);
         }
     }
@@ -431,6 +437,29 @@ public final class DslValidator {
             }
             rejectUnknownStepFields(step, stepPath, result);
             stepValidators.validate(step, stepPath, result);
+        }
+    }
+
+    private void validateOutputVariables(JsonNode steps, String path, Set<String> environmentKeys,
+            Set<String> outputVariables, ValidationResult result) {
+        for (int i = 0; i < steps.size(); i++) {
+            JsonNode step = steps.get(i);
+            if (!"shell".equals(step.path("type").asText()) || !step.has("outputVariable")
+                    || !step.get("outputVariable").isTextual()) {
+                continue;
+            }
+            String name = step.get("outputVariable").asText();
+            String outputPath = path + "[" + i + "].outputVariable";
+            if (!StringRules.isValidEnvVariableName(name)
+                    || DslContract.JENKINS_RESERVED_ENVIRONMENT_KEYS.contains(name)) {
+                continue;
+            }
+            if (environmentKeys.contains(name)) {
+                result.addError(outputPath, "DUPLICATE_NAME",
+                        "outputVariable must not duplicate pipeline.environment key.");
+            } else {
+                trackDuplicate(outputVariables, name, outputPath, result);
+            }
         }
     }
 

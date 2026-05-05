@@ -137,6 +137,21 @@ class JenkinsfileRendererTest {
     }
 
     @Test
+    void rendersShellOutputVariableAsScriptReturnStdoutAssignment() {
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"shell-output\",\"agent\":{\"type\":\"any\"},\"stages\":[{\"name\":\"Capture\",\"type\":\"normal\",\"steps\":["
+                + "{\"type\":\"shell\",\"command\":\"curl -fsSL ${params.VERSION_URL}\",\"outputVariable\":\"APP_VERSION\"},"
+                + "{\"type\":\"shell\",\"command\":\"echo done\"}"
+                + "]}]}}";
+
+        String rendered = new JenkinsfileRenderer().render(parseValid(json));
+
+        assertTrue(rendered.contains("        script {\n"));
+        assertTrue(rendered.contains("          env.APP_VERSION = sh(script: \"curl -fsSL ${params.VERSION_URL}\", returnStdout: true).trim()\n"));
+        assertTrue(rendered.contains("        }\n"));
+        assertTrue(rendered.contains("        sh 'echo done'\n"));
+    }
+
+    @Test
     void rendersPhase4EnvironmentWhenAndP1Steps() throws IOException {
         DslModel model = parseValidResource("/dsl/samples/java-release-pipeline.json");
 

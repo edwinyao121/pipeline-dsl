@@ -121,6 +121,45 @@ class DslValidationTest {
     }
 
     @Test
+    void shellOutputVariableValidationAcceptsCapturingStdoutToEnvironment() {
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"shell-output\",\"agent\":{\"type\":\"any\"},\"stages\":["
+                + "{\"name\":\"Capture\",\"type\":\"normal\",\"steps\":[{\"type\":\"shell\",\"command\":\"git rev-parse HEAD\",\"outputVariable\":\"APP_VERSION\"}]},"
+                + "{\"name\":\"Use\",\"type\":\"normal\",\"steps\":[{\"type\":\"echo\",\"message\":\"version ${env.APP_VERSION}\"}]}"
+                + "]}}";
+
+        ValidationResult result = new DslValidator().validate(json);
+
+        assertTrue(result.isValid(), result.getIssues().toString());
+    }
+
+    @Test
+    void shellOutputVariableValidationRejectsUnsafeNamesTypesAndCollisions() {
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"shell-output-bad\",\"agent\":{\"type\":\"any\"},"
+                + "\"environment\":[{\"key\":\"STATIC_VERSION\",\"value\":\"1.0\"}],\"stages\":["
+                + "{\"name\":\"Bad Names\",\"type\":\"normal\",\"steps\":["
+                + "{\"type\":\"shell\",\"command\":\"echo one\",\"outputVariable\":\"app_version\"},"
+                + "{\"type\":\"shell\",\"command\":\"echo two\",\"outputVariable\":\"_APP_VERSION\"},"
+                + "{\"type\":\"shell\",\"command\":\"echo three\",\"outputVariable\":\"APP-VERSION\"},"
+                + "{\"type\":\"shell\",\"command\":\"echo four\",\"outputVariable\":\"BUILD_NUMBER\"},"
+                + "{\"type\":\"shell\",\"command\":\"echo five\",\"outputVariable\":5},"
+                + "{\"type\":\"shell\",\"command\":\"echo six\",\"outputVariable\":\"STATIC_VERSION\"},"
+                + "{\"type\":\"shell\",\"command\":\"echo seven\",\"outputVariable\":\"DUPLICATE_VERSION\"},"
+                + "{\"type\":\"shell\",\"command\":\"echo eight\",\"outputVariable\":\"DUPLICATE_VERSION\"}"
+                + "]}]}}";
+
+        ValidationResult result = new DslValidator().validate(json);
+
+        assertFalse(result.isValid());
+        assertIssue(result, "pipeline.stages[0].steps[0].outputVariable", "INVALID_VARIABLE_NAME", "error");
+        assertIssue(result, "pipeline.stages[0].steps[1].outputVariable", "INVALID_VARIABLE_NAME", "error");
+        assertIssue(result, "pipeline.stages[0].steps[2].outputVariable", "INVALID_VARIABLE_NAME", "error");
+        assertIssue(result, "pipeline.stages[0].steps[3].outputVariable", "RESERVED_ENVIRONMENT_KEY", "error");
+        assertIssue(result, "pipeline.stages[0].steps[4].outputVariable", "INVALID_TYPE", "error");
+        assertIssue(result, "pipeline.stages[0].steps[5].outputVariable", "DUPLICATE_NAME", "error");
+        assertIssue(result, "pipeline.stages[0].steps[7].outputVariable", "DUPLICATE_NAME", "error");
+    }
+
+    @Test
     void warningOnlyValidationRemainsValidForPreview() {
         String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"preview\",\"agent\":{\"type\":\"any\"},\"stages\":[{\"name\":\"Deploy Production\",\"type\":\"normal\",\"steps\":[{\"type\":\"echo\",\"message\":\"review\"}]}]}}";
 

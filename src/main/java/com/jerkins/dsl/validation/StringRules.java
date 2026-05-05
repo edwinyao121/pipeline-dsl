@@ -6,6 +6,7 @@ import java.util.regex.Pattern;
 final class StringRules {
     private static final Pattern VARIABLE_REFERENCE = Pattern.compile("\\$\\{([^}]+)}");
     private static final Pattern CONTROLLED_REFERENCE = Pattern.compile("(params|env)\\.[A-Za-z_][A-Za-z0-9_]*|[A-Z][A-Z0-9_]*");
+    private static final Pattern ENV_VARIABLE_NAME = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
 
     private StringRules() {
     }
@@ -28,5 +29,9 @@ final class StringRules {
                 || normalized.contains("};")
                 || normalized.contains("class ")
                 || normalized.contains("def ");
+    }
+
+    static boolean isValidEnvVariableName(String value) {
+        return value != null && ENV_VARIABLE_NAME.matcher(value).matches();
     }
 }

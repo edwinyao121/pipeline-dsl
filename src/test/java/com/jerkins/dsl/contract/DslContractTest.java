@@ -45,6 +45,7 @@ class DslContractTest {
         assertEquals(DslContract.P0_STEP_TYPES, DslContract.P0_STEP_REQUIRED_FIELDS.keySet());
         assertEquals(setOf("message"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("echo")));
         assertEquals(setOf("command"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("shell")));
+        assertEquals(setOf("outputVariable"), new HashSet<String>(DslContract.P0_STEP_OPTIONAL_FIELDS.get("shell")));
         assertEquals(setOf("command"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("bat")));
         assertEquals(setOf("repoUrl", "branch"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("checkoutCode")));
         assertEquals(setOf("goals"), new HashSet<String>(DslContract.P0_STEP_REQUIRED_FIELDS.get("mavenBuild")));
@@ -71,6 +72,7 @@ class DslContractTest {
                 fieldNames(schema.at("/definitions/post/properties")));
         assertEquals(new HashSet<String>(DslContract.P0_STEP_TYPES),
                 constSet(schema.at("/definitions/step/oneOf"), "type"));
+        assertEquals("^[A-Z][A-Z0-9_]{0,63}$", shellStepSchema(schema).at("/properties/outputVariable/pattern").asText());
     }
 
     @Test
@@ -130,6 +132,7 @@ class DslContractTest {
         assertTrue(contract.contains("warning 与 error"));
         assertTrue(contract.contains("字符串策略"));
         assertTrue(contract.contains("Step 字段说明"));
+        assertTrue(contract.contains("outputVariable"));
 
         assertTrue(review.contains("前端"));
         assertTrue(review.contains("测试"));
@@ -206,6 +209,15 @@ class DslContractTest {
             values.add(names.next());
         }
         return values;
+    }
+
+    private static JsonNode shellStepSchema(JsonNode schema) {
+        for (JsonNode variant : schema.at("/definitions/step/oneOf")) {
+            if ("shell".equals(variant.at("/properties/type/const").asText())) {
+                return variant;
+            }
+        }
+        throw new AssertionError("shell step schema not found");
     }
 
     private static Set<String> setOf(String... values) {

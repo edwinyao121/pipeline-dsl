@@ -113,6 +113,27 @@ class PipelineDslApiTest {
     }
 
     @Test
+    void previewSupportsShellOutputVariableAndBlocksInvalidNames() throws IOException {
+        String validDsl = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"shell-output\",\"agent\":{\"type\":\"any\"},\"stages\":["
+                + "{\"name\":\"Capture\",\"type\":\"normal\",\"steps\":[{\"type\":\"shell\",\"command\":\"curl -fsSL https://api.example.com/version\",\"outputVariable\":\"APP_VERSION\"}]},"
+                + "{\"name\":\"Use\",\"type\":\"normal\",\"steps\":[{\"type\":\"echo\",\"message\":\"version ${env.APP_VERSION}\"}]}"
+                + "]}}";
+        String invalidDsl = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"shell-output-bad\",\"agent\":{\"type\":\"any\"},\"stages\":["
+                + "{\"name\":\"Capture\",\"type\":\"normal\",\"steps\":[{\"type\":\"shell\",\"command\":\"echo bad\",\"outputVariable\":\"app_version\"}]}"
+                + "]}}";
+
+        JsonNode valid = json(new PipelineDslApi().preview(request(validDsl), "application/json"));
+        JsonNode invalid = json(new PipelineDslApi().preview(request(invalidDsl), "application/json"));
+
+        assertTrue(valid.path("valid").asBoolean(), valid.path("errors").toString());
+        assertTrue(valid.path("jenkinsfile").asText().contains("env.APP_VERSION = sh(script: 'curl -fsSL https://api.example.com/version', returnStdout: true).trim()"));
+        assertTrue(valid.path("jenkinsfile").asText().contains("echo \"version ${env.APP_VERSION}\""));
+        assertFalse(invalid.path("valid").asBoolean());
+        assertFalse(invalid.hasNonNull("jenkinsfile"));
+        assertIssue(invalid.path("errors"), "pipeline.stages[0].steps[0].outputVariable", "INVALID_VARIABLE_NAME", "error");
+    }
+
+    @Test
     void malformedRequestsReturnHttp400WithStableErrorBody() throws IOException {
         assertBadRequest(new PipelineDslApi().validate("", "application/json"), "request.body", "INVALID_REQUEST");
         assertBadRequest(new PipelineDslApi().validate("{", "application/json"), "request.body", "INVALID_JSON");

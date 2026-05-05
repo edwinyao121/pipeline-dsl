@@ -19,6 +19,15 @@ public final class StepRendererRegistry {
         });
         register("shell", new StepRenderer() {
             public void render(StepModel step, RenderContext context) {
+                if (hasText(step, "outputVariable")) {
+                    context.line("script {");
+                    context.indent();
+                    context.line("env." + text(step, "outputVariable") + " = sh(script: "
+                            + GroovyStrings.quote(text(step, "command")) + ", returnStdout: true).trim()");
+                    context.outdent();
+                    context.line("}");
+                    return;
+                }
                 context.line("sh " + GroovyStrings.quote(text(step, "command")));
             }
         });

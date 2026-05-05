@@ -11,7 +11,12 @@ public final class StepValidatorRegistry {
 
     public StepValidatorRegistry() {
         register("echo", stringFields());
-        register("shell", stringFields());
+        register("shell", new StepValidator() {
+            public void validate(JsonNode step, String path, ValidationResult result) {
+                validateStringFields(step, path, result);
+                validateOutputVariable(step, path, result);
+            }
+        });
         register("bat", stringFields());
         register("checkoutCode", stringFields());
         register("mavenBuild", new StepValidator() {
@@ -132,6 +137,25 @@ public final class StepValidatorRegistry {
             result.addError(path + "." + field, "INVALID_TYPE", field + " must be an integer.");
         } else if (step.get(field).asInt() < 1) {
             result.addError(path + "." + field, "INVALID_NUMBER", field + " must be greater than zero.");
+        }
+    }
+
+    private static void validateOutputVariable(JsonNode step, String path, ValidationResult result) {
+        if (!step.has("outputVariable") || step.get("outputVariable").isNull()) {
+            return;
+        }
+        JsonNode outputVariable = step.get("outputVariable");
+        if (!outputVariable.isTextual()) {
+            result.addError(path + ".outputVariable", "INVALID_TYPE", "outputVariable must be a string.");
+            return;
+        }
+        String name = outputVariable.asText();
+        if (!StringRules.isValidEnvVariableName(name)) {
+            result.addError(path + ".outputVariable", "INVALID_VARIABLE_NAME",
+                    "outputVariable must match ^[A-Z][A-Z0-9_]{0,63}$.");
+        } else if (DslContract.JENKINS_RESERVED_ENVIRONMENT_KEYS.contains(name)) {
+            result.addError(path + ".outputVariable", "RESERVED_ENVIRONMENT_KEY",
+                    "outputVariable cannot override Jenkins reserved variable.");
         }
     }
 
