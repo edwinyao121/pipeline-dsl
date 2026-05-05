@@ -82,9 +82,9 @@
         "steps": [
           {
             "type": "npmBuild",
-            "nodejs": "nodejs18",
-            "installCommand": "npm install",
-            "buildCommand": "npm run build"
+            "packageManager": "npm",
+            "install": true,
+            "script": "build"
           }
         ]
       },
@@ -95,7 +95,7 @@
         "steps": [
           {
             "type": "dockerBuild",
-            "imageName": "my-app",
+            "image": "my-app",
             "tag": "v1.0.0",
             "dockerfile": "Dockerfile",
             "context": "."
@@ -109,9 +109,8 @@
         "steps": [
           {
             "type": "dockerPush",
-            "imageName": "my-app",
-            "tag": "v1.0.0",
-            "registry": "harbor.example.com"
+            "image": "harbor.example.com/my-app",
+            "tag": "v1.0.0"
           }
         ]
       },
@@ -142,7 +141,7 @@
           },
           {
             "type": "junitReport",
-            "reportPath": "target/surefire-reports/*.xml"
+            "testResults": "target/surefire-reports/*.xml"
           }
         ]
       },
@@ -168,7 +167,7 @@
             "kubeConfigId": "prod-kubeconfig",
             "deployTarget": "prod",
             "namespace": "production",
-            "manifestPath": "k8s/deployment.yaml"
+            "manifest": "k8s/deployment.yaml"
           }
         ]
       }

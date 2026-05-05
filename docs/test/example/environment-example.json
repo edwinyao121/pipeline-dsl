@@ -21,12 +21,10 @@
       },
       {
         "key": "GIT_CREDENTIAL",
-        "type": "credential",
         "credentialId": "git-secret"
       },
       {
         "key": "NEXUS_CREDENTIAL",
-        "type": "credential",
         "credentialId": "nexus-auth"
       }
     ],

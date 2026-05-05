@@ -34,13 +34,19 @@ public final class JenkinsfileRenderer {
         context.indent();
         renderAgent(pipeline, context);
         context.blankLine();
-        renderParameters(pipeline, context);
-        context.blankLine();
-        renderEnvironment(pipeline, context);
-        context.blankLine();
+        if (!pipeline.getParameters().isEmpty()) {
+            renderParameters(pipeline, context);
+            context.blankLine();
+        }
+        if (!pipeline.getEnvironment().isEmpty()) {
+            renderEnvironment(pipeline, context);
+            context.blankLine();
+        }
         renderStages(pipeline, context);
-        context.blankLine();
-        renderPost(pipeline.getPost(), context);
+        if (hasPostSteps(pipeline.getPost())) {
+            context.blankLine();
+            renderPost(pipeline.getPost(), context);
+        }
         context.outdent();
         context.line("}");
         return context.finish();
@@ -154,7 +160,7 @@ public final class JenkinsfileRenderer {
         renderSteps(stage.getSteps(), context);
         context.outdent();
         context.line("}");
-        if (!stage.getPost().getStepsByCondition().isEmpty()) {
+        if (hasPostSteps(stage.getPost())) {
             renderPost(stage.getPost(), context);
         }
         context.outdent();
@@ -207,6 +213,15 @@ public final class JenkinsfileRenderer {
         }
         context.outdent();
         context.line("}");
+    }
+
+    private static boolean hasPostSteps(PostModel post) {
+        for (List<StepModel> steps : post.getStepsByCondition().values()) {
+            if (!steps.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void renderSteps(List<StepModel> steps, RenderContext context) {

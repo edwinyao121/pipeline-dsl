@@ -4,7 +4,7 @@ pipeline {
   }
 
   parameters {
-    string(name: 'BRANCH', defaultValue: 'main')
+    string(name: 'BRANCH', defaultValue: 'main', description: '')
   }
 
   stages {
@@ -34,13 +34,19 @@ pipeline {
 
     stage('Maven Build Step') {
       steps {
-        sh 'mvn clean package'
+        withEnv([
+          "JAVA_HOME=${tool 'jdk17'}",
+          "PATH+JDK=${tool 'jdk17'}/bin",
+          "PATH+MAVEN=${tool 'maven3.9'}/bin"
+        ]) {
+          sh 'mvn clean package'
+        }
       }
     }
 
     stage('NPM Build Step') {
       steps {
-        sh 'npm install'
+        sh 'npm ci'
         sh 'npm run build'
       }
     }
@@ -60,14 +66,14 @@ pipeline {
     stage('Archive Artifacts Step') {
       steps {
         sh 'mvn package -DskipTests'
-        archiveArtifacts artifacts: 'target/*.jar', allowEmptyArchive: false
+        archiveArtifacts artifacts: 'target/*.jar', fingerprint: false
       }
     }
 
     stage('JUnit Report Step') {
       steps {
         sh 'mvn test'
-        junit 'target/surefire-reports/*.xml'
+        junit testResults: 'target/surefire-reports/*.xml', allowEmptyResults: false
       }
     }
 
@@ -79,7 +85,9 @@ pipeline {
 
     stage('K8s Deploy Step') {
       steps {
-        sh 'kubectl apply -f k8s/deployment.yaml -n production'
+        withCredentials([file(credentialsId: 'prod-kubeconfig', variable: 'KUBECONFIG')]) {
+          sh 'kubectl --namespace production apply -f k8s/deployment.yaml'
+        }
       }
     }
   }

@@ -23,7 +23,13 @@ pipeline {
 
     stage('应用构建') {
       steps {
-        sh 'mvn clean package -DskipTests'
+        withEnv([
+          "JAVA_HOME=${tool 'jdk17'}",
+          "PATH+JDK=${tool 'jdk17'}/bin",
+          "PATH+MAVEN=${tool 'maven3.8'}/bin"
+        ]) {
+          sh 'mvn clean package -DskipTests'
+        }
       }
     }
 
@@ -44,11 +50,9 @@ pipeline {
     success {
       echo '流水线执行成功'
     }
-
     failure {
       echo '流水线执行失败'
     }
-
     always {
       echo '清理资源'
     }

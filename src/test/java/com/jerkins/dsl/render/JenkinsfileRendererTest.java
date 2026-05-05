@@ -7,6 +7,9 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -23,12 +26,6 @@ class JenkinsfileRendererTest {
         assertEquals("pipeline {\n"
                 + "  agent any\n"
                 + "\n"
-                + "  parameters {\n"
-                + "  }\n"
-                + "\n"
-                + "  environment {\n"
-                + "  }\n"
-                + "\n"
                 + "  stages {\n"
                 + "    stage('Prepare') {\n"
                 + "      steps {\n"
@@ -43,6 +40,19 @@ class JenkinsfileRendererTest {
                 + "    }\n"
                 + "  }\n"
                 + "}\n", rendered);
+    }
+
+    @Test
+    void omitsEmptyOptionalTopLevelBlocks() {
+        String json = "{\"version\":\"1.0\",\"pipeline\":{\"name\":\"minimal\",\"agent\":{\"type\":\"any\"},"
+                + "\"parameters\":[],\"environment\":[],\"stages\":[{\"name\":\"Build\",\"type\":\"normal\","
+                + "\"steps\":[{\"type\":\"echo\",\"message\":\"hello\"}]}],\"post\":{}}}";
+
+        String rendered = new JenkinsfileRenderer().render(parseValid(json));
+
+        assertEquals(-1, rendered.indexOf("  parameters {\n"));
+        assertEquals(-1, rendered.indexOf("  environment {\n"));
+        assertEquals(-1, rendered.indexOf("  post {\n"));
     }
 
     @Test
@@ -176,11 +186,36 @@ class JenkinsfileRendererTest {
         assertEquals(-1, first.indexOf("\r"));
     }
 
+    @Test
+    void rendersDocumentationExamplesToExpectedJenkinsfiles() throws IOException {
+        assertExampleSnapshot("minimal-example");
+        assertExampleSnapshot("agent-any-example");
+        assertExampleSnapshot("agent-label-example");
+        assertExampleSnapshot("parameters-example");
+        assertExampleSnapshot("simple-p0-example");
+        assertExampleSnapshot("post-all-example");
+        assertExampleSnapshot("environment-example");
+        assertExampleSnapshot("all-steps-example");
+        assertExampleSnapshot("when-branch-example");
+        assertExampleSnapshot("when-environment-example");
+        assertExampleSnapshot("complete-example");
+        assertExampleSnapshot("parallel-example");
+    }
+
     private static DslModel parseValid(String json) {
         DslParseResult parsed = new DslParser().parse(json);
         assertTrue(parsed.getValidationResult().isValid(), parsed.getValidationResult().getIssues().toString());
         assertNotNull(parsed.getModel());
         return parsed.getModel();
+    }
+
+    private static void assertExampleSnapshot(String name) throws IOException {
+        String json = readWorkspaceFile("docs/test/example/" + name + ".json");
+        String expected = normalizeLf(readWorkspaceFile("docs/test/example/" + name + ".Jenkinsfile"));
+
+        String rendered = new JenkinsfileRenderer().render(parseValid(json));
+
+        assertEquals(expected, rendered, name);
     }
 
     private static DslModel parseValidResource(String path) throws IOException {
@@ -197,5 +232,14 @@ class JenkinsfileRendererTest {
         } finally {
             input.close();
         }
+    }
+
+    private static String readWorkspaceFile(String path) throws IOException {
+        byte[] bytes = Files.readAllBytes(Paths.get(path));
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+
+    private static String normalizeLf(String value) {
+        return value.replace("\r\n", "\n");
     }
 }

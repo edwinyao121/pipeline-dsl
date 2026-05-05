@@ -23,13 +23,19 @@ pipeline {
 
     stage('应用构建') {
       steps {
-        sh 'mvn clean package -DskipTests'
+        withEnv([
+          "JAVA_HOME=${tool 'jdk17'}",
+          "PATH+JDK=${tool 'jdk17'}/bin",
+          "PATH+MAVEN=${tool 'maven3.8'}/bin"
+        ]) {
+          sh 'mvn clean package -DskipTests'
+        }
       }
     }
 
     stage('镜像构建') {
       steps {
-        sh 'docker build -t demo-app:${BUILD_NUMBER} -f Dockerfile .'
+        sh "docker build -t demo-app:${BUILD_NUMBER} -f Dockerfile ."
       }
     }
 
@@ -37,9 +43,10 @@ pipeline {
       when {
         environment name: 'DEPLOY_ENV', value: 'test'
       }
-
       steps {
-        sh 'kubectl apply -f deploy/test.yaml -n default'
+        withCredentials([file(credentialsId: 'test-kubeconfig', variable: 'KUBECONFIG')]) {
+          sh 'kubectl --namespace default apply -f deploy/test.yaml'
+        }
       }
     }
   }
@@ -48,7 +55,6 @@ pipeline {
     success {
       echo '流水线执行成功'
     }
-
     failure {
       echo '流水线执行失败'
     }

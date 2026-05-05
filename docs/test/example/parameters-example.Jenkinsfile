@@ -13,7 +13,7 @@ pipeline {
   stages {
     stage('参数展示') {
       steps {
-        echo '分支: ${params.BRANCH_NAME}, 环境: ${params.DEPLOY_ENV}'
+        echo "分支: ${params.BRANCH_NAME}, 环境: ${params.DEPLOY_ENV}"
       }
     }
   }

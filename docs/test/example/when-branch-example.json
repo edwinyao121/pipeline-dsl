@@ -31,7 +31,7 @@
         "type": "normal",
         "when": {
           "type": "branch",
-          "value": "main"
+          "pattern": "main"
         },
         "steps": [
           {
@@ -46,7 +46,7 @@
         "type": "normal",
         "when": {
           "type": "branch",
-          "value": "feature/*"
+          "pattern": "feature/*"
         },
         "steps": [
           {

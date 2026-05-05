@@ -12,7 +12,7 @@ pipeline {
   stages {
     stage('显示环境变量') {
       steps {
-        echo '应用名称: ${APP_NAME}'
+        echo "应用名称: ${APP_NAME}"
         sh 'echo $REGISTRY_URL'
       }
     }

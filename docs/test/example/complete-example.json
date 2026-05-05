@@ -31,7 +31,6 @@
       },
       {
         "key": "DOCKER_CREDENTIAL",
-        "type": "credential",
         "credentialId": "docker-login-token"
       }
     ],
@@ -70,7 +69,7 @@
         "steps": [
           {
             "type": "dockerBuild",
-            "imageName": "demo-app",
+            "image": "demo-app",
             "tag": "${BUILD_NUMBER}",
             "dockerfile": "Dockerfile",
             "context": "."
@@ -91,7 +90,8 @@
             "type": "k8sDeploy",
             "kubeConfigId": "test-kubeconfig",
             "namespace": "default",
-            "manifestPath": "deploy/test.yaml"
+            "manifest": "deploy/test.yaml",
+            "deployTarget": "test"
           }
         ]
       }
